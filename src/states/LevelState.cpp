@@ -175,6 +175,7 @@ shakeOnDeath(false),
 deathElapsed(0.f),
 fadeInElapsed(0.f),
 cameraFollowPending(false),
+cameraPanned(false),
 levelTime(0.f),
 earnedStars(0),
 timerPanel(UITheme::makePanel({24.f, 24.f}, {190.f, 64.f})),
@@ -253,81 +254,41 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     if (instructionsShown)
         levelTime += std::max(dt, 0.f);
 
-    struct MovingSupport
+    const sf::Vector3f previousPlayerPosition = player.getPosition();
+
+    // Synchronize moving cubes and player physics across sub-steps so rising
+    // or sliding platforms carry the player without embedding them.
+    const float physicsDt = std::min(std::max(dt, 0.f), Player::maxFrameTime);
+    if (physicsDt > 0.f)
     {
-        MovingCube* cube;
-        bool wasVerticallySupported;
-    };
-    std::vector<MovingSupport> movingSupports;
-    for (const auto& cube:cubes)
-    {
-        auto* movingCube = dynamic_cast<MovingCube*>(cube.get());
-        if (!movingCube)
-            continue;
+        player.applyControls(physicsDt, cubes);
 
-        const sf::Vector3f cubePosition = movingCube->getPosition();
-        const sf::Vector3f cubeSize = movingCube->getSize();
-        const sf::Vector3f playerPosition = player.getPosition();
-        const float platformTop = cubePosition.z + cubeSize.z;
-        const bool isVerticallySupported =
-            playerPosition.z >= platformTop - 0.5f
-            && playerPosition.z <= platformTop + 0.5f
-            && player.collidesWith(*movingCube);
-
-        movingSupports.push_back({movingCube,isVerticallySupported});
-    }
-
-    for (const auto& cube:cubes)
-        cube->update(dt);
-    for (const auto& spike:spikes)
-        spike->update(dt);
-
-    for (const MovingSupport& support:movingSupports)
-    {
-        const sf::Vector3f movement = support.cube->getMovementDelta();
-        if (support.wasVerticallySupported
-            && std::abs(movement.z) > 0.001f)
-            player.setPosition(player.getPosition()
-                + sf::Vector3f(0.f,0.f,movement.z));
-
-        const bool hasHorizontalMovement =
-            std::abs(movement.x) > 0.001f
-            || std::abs(movement.y) > 0.001f;
-        if (!hasHorizontalMovement)
-            continue;
-
-        const sf::Vector3f cubePosition = support.cube->getPosition();
-        const sf::Vector3f cubeSize = support.cube->getSize();
-        const sf::Vector3f playerPosition = player.getPosition();
-        const sf::Vector2f playerSize = player.getSize();
-        const float cubeBottom = cubePosition.z;
-        const float cubeTop = cubePosition.z + cubeSize.z;
-        const float playerBottom = playerPosition.z;
-        const float playerTop = playerPosition.z + playerSize.y;
-        const bool hasStrictVerticalOverlap =
-            playerTop > cubeBottom && playerBottom < cubeTop;
-        if (!hasStrictVerticalOverlap)
-            continue;
-
-        const sf::Vector2f cubeCenter(
-            cubePosition.x + cubeSize.x * 0.5f,
-            cubePosition.y + cubeSize.y * 0.5f
+        const int steps = std::max(
+            1,
+            static_cast<int>(std::ceil(physicsDt / Player::maxSubStepTime))
         );
-        const sf::Vector2f playerOffset(
-            playerPosition.x - cubeCenter.x,
-            playerPosition.y - cubeCenter.y
-        );
-        const float approach =
-            movement.x * playerOffset.x + movement.y * playerOffset.y;
+        const float stepDt = physicsDt / static_cast<float>(steps);
 
-        if (approach > 0.f && player.collidesWith(*support.cube))
-            player.setPosition(
-                player.getPosition()
-                + sf::Vector3f(movement.x,movement.y,0.f)
-            );
+        std::vector<Player::MovingCubeStep> movingSteps;
+        movingSteps.reserve(cubes.size());
+        for (int step = 0; step < steps; ++step)
+        {
+            movingSteps.clear();
+            for (const auto& cube:cubes)
+            {
+                if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
+                    movingSteps.push_back(player.captureMovingCubeStep(*movingCube));
+            }
+
+            for (const auto& cube:cubes)
+                cube->update(stepDt);
+            for (const auto& spike:spikes)
+                spike->update(stepDt);
+
+            player.resolveMovingCubes(movingSteps, cubes);
+            player.stepPhysics(stepDt, cubes);
+        }
     }
-
-    player.update(dt,cubes);
 
     for (const auto& spike:spikes)
     {
@@ -411,8 +372,14 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     const float minY = -viewSize.y / 2.f + edgeMargin;
     const float maxY =  viewSize.y / 2.f - edgeMargin - playerSize.y;
 
+    const bool playerMoved =
+        std::abs(playerPosition.x - previousPlayerPosition.x) > 1e-4f
+        || std::abs(playerPosition.y - previousPlayerPosition.y) > 1e-4f
+        || std::abs(playerPosition.z - previousPlayerPosition.z) > 1e-4f;
+
     if (cameraIsMoving)
     {
+        cameraPanned = true;
         float horizontalMovement = 0.f;
         if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
             horizontalMovement -= cameraMoveSpeed * dt;
@@ -429,7 +396,14 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     }
 
     if (playerIsMoving)
+    {
+        cameraPanned = false;
         cameraFollowPending = true;
+    }
+    else if (playerMoved && !cameraPanned)
+    {
+        cameraFollowPending = true;
+    }
 
     if (cameraFollowPending)
     {

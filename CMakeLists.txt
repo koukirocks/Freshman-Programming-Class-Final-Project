@@ -20,7 +20,6 @@ FetchContent_MakeAvailable(SFML)
 add_executable(MyGame
     src/main.cpp
     src/Game.cpp
-    src/Player.cpp
     src/AssetManager.cpp
     src/State.cpp
     src/states/MenuState.cpp

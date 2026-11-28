@@ -28,6 +28,7 @@ private:
     float deathElapsed;
     float fadeInElapsed;
     bool cameraFollowPending;
+    bool cameraPanned;
     float levelTime;
     int earnedStars;
     sf::RectangleShape timerPanel;

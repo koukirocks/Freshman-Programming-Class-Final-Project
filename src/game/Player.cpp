@@ -7,9 +7,6 @@
 
 namespace
 {
-    // Safety limits for the physics step (tune to taste).
-    constexpr float maxFrameTime = 0.05f;      // longest dt we accept in one frame
-    constexpr float maxSubStepTime = 1.f / 240.f; // collision is tested at least this often
     constexpr float maxFallSpeed = 1500.f;     // terminal velocity
 
     // The world is 3D but the player lives in a vertical slice plane: it passes
@@ -25,8 +22,8 @@ namespace
     // verticalTouchingCounts:   touching along the vertical axis counts as overlap.
     // A plane lying exactly on a cube face always counts as cutting the cube,
     // because the renderer draws that face as a slice.
-    bool overlaps(sf::Vector2f playerSize,float playerAngle,sf::Vector3f candidatePosition,const Cube& cube,
-        bool horizontalTouchingCounts,bool verticalTouchingCounts)
+    bool horizontalSliceOverlaps(sf::Vector2f playerSize,float playerAngle,
+        sf::Vector3f candidatePosition,const Cube& cube,bool horizontalTouchingCounts)
     {
         const sf::Vector3f cubePosition = cube.getPosition();
         const sf::Vector3f cubeSize = cube.getSize();
@@ -61,12 +58,19 @@ namespace
         if (sliceStart > sliceEnd)
             return false;
 
-        const bool forwardOverlaps = horizontalTouchingCounts
+        return horizontalTouchingCounts
             ? sliceEnd >= 0 && sliceStart <= playerSize.x
             : sliceStart < sliceEnd && sliceEnd > 0 && sliceStart < playerSize.x;
-        if (!forwardOverlaps)
+    }
+
+    bool overlaps(sf::Vector2f playerSize,float playerAngle,sf::Vector3f candidatePosition,const Cube& cube,
+        bool horizontalTouchingCounts,bool verticalTouchingCounts)
+    {
+        if (!horizontalSliceOverlaps(playerSize,playerAngle,candidatePosition,cube,horizontalTouchingCounts))
             return false;
 
+        const sf::Vector3f cubePosition = cube.getPosition();
+        const sf::Vector3f cubeSize = cube.getSize();
         const float playerBottom = candidatePosition.z;
         const float playerTop = candidatePosition.z + playerSize.y;
         const float cubeBottom = cubePosition.z;
@@ -85,6 +89,36 @@ namespace
                 return true;
         }
         return false;
+    }
+
+    // Moves horizontally with per-axis wall sliding when diagonal movement is blocked.
+    void moveHorizontalWithSlide(sf::Vector2f playerSize,float playerAngle,
+        sf::Vector3f& position,float moveX,float moveY,
+        const std::vector<std::unique_ptr<Cube>>& cubes)
+    {
+        sf::Vector3f candidatePosition = position + sf::Vector3f(moveX,moveY,0);
+        if (!overlapsAny(playerSize,playerAngle,candidatePosition,cubes))
+        {
+            position = candidatePosition;
+            return;
+        }
+
+        if (moveX != 0.f)
+        {
+            candidatePosition = position + sf::Vector3f(moveX,0,0);
+            if (!overlapsAny(playerSize,playerAngle,candidatePosition,cubes))
+            {
+                position = candidatePosition;
+                return;
+            }
+        }
+
+        if (moveY != 0.f)
+        {
+            candidatePosition = position + sf::Vector3f(0,moveY,0);
+            if (!overlapsAny(playerSize,playerAngle,candidatePosition,cubes))
+                position = candidatePosition;
+        }
     }
 }
 
@@ -116,19 +150,28 @@ void Player::update(float dt)
 
 void Player::update(float dt,const std::vector<std::unique_ptr<Cube>>& cubes)
 {
-    // FIX 4: never simulate a huge frame in one go.
     dt = std::min(dt,maxFrameTime);
     if (dt <= 0)
         return;
 
-    // FIX 7: opposite keys cancel out instead of D winning.
+    applyControls(dt,cubes);
+
+    const int steps = std::max(1,static_cast<int>(std::ceil(dt / maxSubStepTime)));
+    const float stepDt = dt / static_cast<float>(steps);
+    for (int step = 0; step < steps; ++step)
+        stepPhysics(stepDt,cubes);
+}
+
+void Player::applyControls(float dt,const std::vector<std::unique_ptr<Cube>>& cubes)
+{
+    // Opposite keys cancel out instead of D winning.
     forwardSpeed = 0;
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A))
         forwardSpeed -= moveSpeed;
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
         forwardSpeed += moveSpeed;
 
-    // FIX 2: rotation is collision-checked; revert if it would put us inside a cube.
+    // Rotation is collision-checked; revert if it would put us inside a cube.
     float newAngle = angle;
     if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q))
         newAngle += rotationSpeed * dt;
@@ -142,84 +185,152 @@ void Player::update(float dt,const std::vector<std::unique_ptr<Cube>>& cubes)
         upSpeed = jumpStrength;
         isOnGround = false;
     }
+}
 
-    // FIX 4: sub-step so thin cubes can't be skipped over.
-    const int steps = std::max(1,static_cast<int>(std::ceil(dt / maxSubStepTime)));
-    const float stepDt = dt / static_cast<float>(steps);
+Player::MovingCubeStep Player::captureMovingCubeStep(const Cube& cube) const
+{
+    const sf::Vector3f cubePosition = cube.getPosition();
+    const float cubeTop = cubePosition.z + cube.getSize().z;
+    const bool wasStandingOn = isOnGround
+        && upSpeed <= 0.f
+        && std::abs(position.z - cubeTop) <= 0.05f
+        && horizontalSliceOverlaps(size,angle,position,cube,false);
+    const bool wasOverlapping = overlaps(size,angle,position,cube,false,false);
+    return MovingCubeStep{&cube,cubePosition,wasStandingOn,wasOverlapping};
+}
 
-    for (int step = 0; step < steps; ++step)
+void Player::resolveMovingCubes(const std::vector<MovingCubeStep>& movingCubes,
+    const std::vector<std::unique_ptr<Cube>>& cubes)
+{
+    for (const MovingCubeStep& entry:movingCubes)
     {
-        upSpeed -= gravity * stepDt;
-        upSpeed = std::max(upSpeed,-maxFallSpeed);
+        const Cube& cube = *entry.cube;
+        const sf::Vector3f newPosition = cube.getPosition();
+        const sf::Vector3f movement = newPosition - entry.oldPosition;
+        if (movement.x == 0.f && movement.y == 0.f && movement.z == 0.f)
+            continue;
 
-        // ---- Horizontal movement (with wall sliding, FIX 6) ----
-        const float moveX = std::cos(angle) * forwardSpeed * stepDt;
-        const float moveY = std::sin(angle) * forwardSpeed * stepDt;
+        const sf::Vector3f cubeSize = cube.getSize();
+        const float oldTop = entry.oldPosition.z + cubeSize.z;
+        const float newTop = newPosition.z + cubeSize.z;
+        const float oldBottom = entry.oldPosition.z;
+        const float newBottom = newPosition.z;
 
-        sf::Vector3f candidatePosition = position + sf::Vector3f(moveX,moveY,0);
-        if (!overlapsAny(size,angle,candidatePosition,cubes))
+        if (entry.wasStandingOn)
         {
-            position = candidatePosition;
+            // Snap to exact cubeTop first so floating-point drift never leaves
+            // the player embedded below the platform and blocks horizontal carry.
+            sf::Vector3f verticalCandidate = position;
+            verticalCandidate.z = newTop;
+            if (!overlapsAny(size,angle,verticalCandidate,cubes))
+                position.z = newTop;
+
+            if (movement.x != 0.f || movement.y != 0.f)
+                moveHorizontalWithSlide(size,angle,position,movement.x,movement.y,cubes);
+            continue;
         }
-        else
+
+        if (entry.wasOverlapping || !overlaps(size,angle,position,cube,false,false))
+            continue;
+
+        if (movement.z > 0.f && position.z >= oldTop - 0.5f)
         {
-            candidatePosition = position + sf::Vector3f(moveX,0,0);
-            if (moveX != 0 && !overlapsAny(size,angle,candidatePosition,cubes))
+            sf::Vector3f landingCandidate = position;
+            landingCandidate.z = newTop;
+            if (!overlapsAny(size,angle,landingCandidate,cubes))
             {
-                position = candidatePosition;
-            }
-            else
-            {
-                candidatePosition = position + sf::Vector3f(0,moveY,0);
-                if (moveY != 0 && !overlapsAny(size,angle,candidatePosition,cubes))
-                    position = candidatePosition;
-            }
-        }
-
-        // ---- Vertical movement (FIX 9: consider every overlapping cube) ----
-        candidatePosition = position + sf::Vector3f(0,0,upSpeed * stepDt);
-        isOnGround = false;
-
-        bool landing = false;
-        bool blocked = false;
-        float landingHeight = 0;
-        for (const auto& cube:cubes)
-        {
-            const sf::Vector3f cubePosition = cube->getPosition();
-            const sf::Vector3f cubeSize = cube->getSize();
-            const float cubeTop = cubePosition.z + cubeSize.z;
-
-            // Landing: horizontal touching counts as support. The player is an
-            // infinitely thin line sideways, so standing exactly on a cube's
-            // edge line must still count as standing on it.
-            if (upSpeed <= 0 && position.z >= cubeTop
-                && overlaps(size,angle,candidatePosition,*cube,true,false))
-            {
-                landingHeight = landing ? std::max(landingHeight,cubeTop) : cubeTop;
-                landing = true;
-            }
-            // Ceiling / embedded: only a real (strict) overlap blocks.
-            else if (overlaps(size,angle,candidatePosition,*cube,false,false))
-            {
-                blocked = true;
+                position.z = newTop;
+                if (upSpeed < 0.f)
+                    upSpeed = 0.f;
+                isOnGround = true;
+                if (movement.x != 0.f || movement.y != 0.f)
+                    moveHorizontalWithSlide(size,angle,position,movement.x,movement.y,cubes);
             }
         }
+        else if (movement.z < 0.f && position.z + size.y <= oldBottom + 0.5f)
+        {
+            sf::Vector3f ceilingCandidate = position;
+            ceilingCandidate.z = newBottom - size.y;
+            if (!overlapsAny(size,angle,ceilingCandidate,cubes))
+            {
+                position.z = ceilingCandidate.z;
+                if (upSpeed > 0.f)
+                    upSpeed = 0.f;
+            }
+        }
+        else if (movement.x != 0.f || movement.y != 0.f)
+        {
+            moveHorizontalWithSlide(size,angle,position,movement.x,movement.y,cubes);
+            if (overlaps(size,angle,position,cube,false,false))
+            {
+                const float length = std::hypot(movement.x,movement.y);
+                if (length > 0.f)
+                {
+                    moveHorizontalWithSlide(
+                        size,
+                        angle,
+                        position,
+                        movement.x / length * 0.01f,
+                        movement.y / length * 0.01f,
+                        cubes
+                    );
+                }
+            }
+        }
+    }
+}
 
-        if (landing)
+void Player::stepPhysics(float stepDt,const std::vector<std::unique_ptr<Cube>>& cubes)
+{
+    upSpeed -= gravity * stepDt;
+    upSpeed = std::max(upSpeed,-maxFallSpeed);
+
+    const float moveX = std::cos(angle) * forwardSpeed * stepDt;
+    const float moveY = std::sin(angle) * forwardSpeed * stepDt;
+    moveHorizontalWithSlide(size,angle,position,moveX,moveY,cubes);
+
+    sf::Vector3f candidatePosition = position + sf::Vector3f(0,0,upSpeed * stepDt);
+    isOnGround = false;
+
+    bool landing = false;
+    bool blocked = false;
+    float landingHeight = 0;
+    for (const auto& cube:cubes)
+    {
+        const sf::Vector3f cubePosition = cube->getPosition();
+        const sf::Vector3f cubeSize = cube->getSize();
+        const float cubeTop = cubePosition.z + cubeSize.z;
+
+        // Landing: horizontal touching counts as support. The player is an
+        // infinitely thin line sideways, so standing exactly on a cube's
+        // edge line must still count as standing on it.
+        if (upSpeed <= 0 && position.z >= cubeTop
+            && overlaps(size,angle,candidatePosition,*cube,true,false))
         {
-            position.z = landingHeight;
-            upSpeed = 0;
-            isOnGround = true;
+            landingHeight = landing ? std::max(landingHeight,cubeTop) : cubeTop;
+            landing = true;
         }
-        else if (blocked)
+        // Ceiling / embedded: only a real (strict) overlap blocks.
+        else if (overlaps(size,angle,candidatePosition,*cube,false,false))
         {
-            // Hit a ceiling (or embedded in a side): stop vertical motion only.
-            upSpeed = 0;
+            blocked = true;
         }
-        else
-        {
-            position = candidatePosition;
-        }
+    }
+
+    if (landing)
+    {
+        position.z = landingHeight;
+        upSpeed = 0;
+        isOnGround = true;
+    }
+    else if (blocked)
+    {
+        // Hit a ceiling (or embedded in a side): stop vertical motion only.
+        upSpeed = 0;
+    }
+    else
+    {
+        position = candidatePosition;
     }
 }
 

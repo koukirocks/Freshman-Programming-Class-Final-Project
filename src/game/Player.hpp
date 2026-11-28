@@ -10,6 +10,17 @@
 class Player : public GameObject
 {
 public:
+    struct MovingCubeStep
+    {
+        const Cube* cube = nullptr;
+        sf::Vector3f oldPosition;
+        bool wasStandingOn = false;
+        bool wasOverlapping = false;
+    };
+
+    static constexpr float maxFrameTime = 0.05f;       // longest dt we accept in one frame
+    static constexpr float maxSubStepTime = 1.f / 240.f; // collision is tested at least this often
+
     virtual ~Player() = default;
     
     Player(sf::Vector3f _position,sf::Vector2f _size);
@@ -17,6 +28,11 @@ public:
     void processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window);
     void update(float dt) override;
     void update(float dt,const std::vector<std::unique_ptr<Cube>>& cubes);
+    void applyControls(float dt,const std::vector<std::unique_ptr<Cube>>& cubes);
+    MovingCubeStep captureMovingCubeStep(const Cube& cube) const;
+    void resolveMovingCubes(const std::vector<MovingCubeStep>& movingCubes,
+        const std::vector<std::unique_ptr<Cube>>& cubes);
+    void stepPhysics(float stepDt,const std::vector<std::unique_ptr<Cube>>& cubes);
     void render(sf::RenderWindow& window) const;
 
     sf::Vector2f getSize() const;
