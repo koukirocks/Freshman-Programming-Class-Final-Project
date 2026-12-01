@@ -37,6 +37,9 @@ public:
 
     sf::Vector2f getSize() const;
     float getAngle() const;
+    bool getIsOnGround() const;
+    float getUpSpeed() const;
+    float getForwardSpeed() const;
     bool collidesWith(const Cube& cube) const;
 
 protected:

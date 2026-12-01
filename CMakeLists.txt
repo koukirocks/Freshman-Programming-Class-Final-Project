@@ -22,6 +22,7 @@ add_executable(MyGame
     src/Game.cpp
     src/AssetManager.cpp
     src/State.cpp
+    src/UIStyle.cpp
     src/states/MenuState.cpp
     src/states/LevelSelectState.cpp
     src/objects/Button.cpp
@@ -32,6 +33,7 @@ add_executable(MyGame
     src/game/SpikeCube.cpp
     src/game/FinishCube.cpp
     src/game/Level.cpp
+    src/game/LevelRenderer.cpp
     src/game/Player.cpp
     src/states/LevelState.cpp
     src/states/PauseState.cpp

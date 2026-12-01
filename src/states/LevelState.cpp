@@ -3,6 +3,7 @@
 #include "game/ObstacleCube.hpp"
 #include "game/MovingCube.hpp"
 #include "game/SpikeCube.hpp"
+#include "UIStyle.hpp"
 #include "UITheme.hpp"
 #include "LevelProgress.hpp"
 
@@ -48,16 +49,51 @@ namespace
     sf::ConvexShape makeAngleIndicator()
     {
         sf::ConvexShape result(7);
-        result.setPoint(0,{0.f,1.f});
-        result.setPoint(1,{28.f,1.f});
-        result.setPoint(2,{28.f,0.f});
-        result.setPoint(3,{36.f,3.f});
-        result.setPoint(4,{28.f,6.f});
-        result.setPoint(5,{28.f,5.f});
-        result.setPoint(6,{0.f,5.f});
-        result.setOrigin({0.f,3.f});
-        result.setFillColor(UITheme::accent);
+        result.setPoint(0, {0.f, 1.5f});
+        result.setPoint(1, {21.f, 1.5f});
+        result.setPoint(2, {21.f, 0.f});
+        result.setPoint(3, {29.f, 3.5f});
+        result.setPoint(4, {21.f, 7.f});
+        result.setPoint(5, {21.f, 5.5f});
+        result.setPoint(6, {0.f, 5.5f});
+        result.setOrigin({0.f, 3.5f});
+        result.setFillColor(UITheme::accentHover);
         return result;
+    }
+
+    void drawCompassReticle(sf::RenderTarget& target, sf::Vector2f center, float radius)
+    {
+        sf::CircleShape ring(radius);
+        ring.setOrigin({radius, radius});
+        ring.setPosition(center);
+        ring.setFillColor(sf::Color(8, 17, 32, 220));
+        ring.setOutlineColor(sf::Color(76, 201, 240, 145));
+        ring.setOutlineThickness(1.5f);
+        target.draw(ring);
+
+        sf::VertexArray ticks(sf::PrimitiveType::Triangles);
+        const sf::Color tickCol(76, 201, 240, 170);
+        const auto addRect = [&](float x, float y, float w, float h)
+        {
+            ticks.append(sf::Vertex{{x, y}, tickCol, {}});
+            ticks.append(sf::Vertex{{x + w, y}, tickCol, {}});
+            ticks.append(sf::Vertex{{x + w, y + h}, tickCol, {}});
+            ticks.append(sf::Vertex{{x, y}, tickCol, {}});
+            ticks.append(sf::Vertex{{x + w, y + h}, tickCol, {}});
+            ticks.append(sf::Vertex{{x, y + h}, tickCol, {}});
+        };
+
+        addRect(center.x - 1.f, center.y - radius + 2.f, 2.f, 5.f);
+        addRect(center.x - 1.f, center.y + radius - 7.f, 2.f, 5.f);
+        addRect(center.x - radius + 2.f, center.y - 1.f, 5.f, 2.f);
+        addRect(center.x + radius - 7.f, center.y - 1.f, 5.f, 2.f);
+        target.draw(ticks);
+
+        sf::CircleShape hub(3.5f);
+        hub.setOrigin({3.5f, 3.5f});
+        hub.setPosition(center);
+        hub.setFillColor(UITheme::text);
+        target.draw(hub);
     }
 
     sf::Vector2f forwardAxis(float angle)
@@ -128,30 +164,6 @@ namespace
         };
     }
 
-    void renderCubeSlice(
-        sf::RenderWindow& window,
-        const Cube& cube,
-        sf::Vector3f playerPosition,
-        float playerAngle,
-        sf::Color color
-    )
-    {
-        const std::optional<CubeSlice> slice = cubeSlice(cube,playerPosition,playerAngle);
-        if (!slice || slice->end <= slice->start)
-            return;
-
-        sf::RectangleShape shape({
-            slice->end - slice->start,
-            slice->height
-        });
-        const sf::Vector2f forward = forwardAxis(playerAngle);
-        shape.setPosition({
-            forwardPosition(playerPosition,forward) + slice->start,
-            -(cube.getPosition().z + cube.getSize().z)
-        });
-        shape.setFillColor(color);
-        window.draw(shape);
-    }
 }
 
 LevelState::LevelState(AssetManager& assets,std::queue<StateRequest>& stateRequests,int levelIndex):
@@ -161,6 +173,7 @@ cubes(),
 spikes(),
 finishCube(),
 player({0,0,0},{0,0}),
+levelRenderer(),
 cameraPosition({0,0,0}),
 cameraAngle(0),
 worldView(sf::FloatRect({0.f, 0.f}, Display::virtualResolution)),
@@ -178,10 +191,11 @@ cameraFollowPending(false),
 cameraPanned(false),
 levelTime(0.f),
 earnedStars(0),
-timerPanel(UITheme::makePanel({24.f, 24.f}, {190.f, 64.f})),
-timerText(UITheme::makeText(assets, "TIME  00:00.00", 24, UITheme::text)),
-anglePanel(UITheme::makePanel({230.f, 24.f}, {190.f, 96.f})),
-angleText(UITheme::makeText(assets, "ANGLE  0.0 deg", 16, UITheme::text)),
+timerPanel(UITheme::makePanel({24.f, 24.f}, {200.f, 70.f})),
+timerCaption(UITheme::makeText(assets, "TIME", 12, UITheme::accent)),
+timerText(UITheme::makeText(assets, "00:00.00", 26, UITheme::text)),
+anglePanel(UITheme::makePanel({240.f, 24.f}, {204.f, 102.f})),
+angleText(UITheme::makeText(assets, "ANGLE  0.0 deg", 14, UITheme::text)),
 angleIndicator(makeAngleIndicator())
 {
     const auto levelFiles = getLevelFiles();
@@ -208,6 +222,8 @@ angleIndicator(makeAngleIndicator())
     }
     for (const auto& spike:level.spikes)
         spikes.push_back(std::make_unique<SpikeCube>(spike.position,spike.size));
+
+    levelRenderer.reset(player);
 }
 
 void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -236,6 +252,7 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 {
     if (deathPending)
     {
+        levelRenderer.update(dt, player, cubes, spikes, *finishCube, true, shakeOnDeath);
         constexpr float deathDelay = 1.f;
         constexpr float fadeDuration = 0.35f;
         constexpr float blackHoldDuration = 2.f;
@@ -297,9 +314,12 @@ void LevelState::update(float dt,sf::RenderWindow& window)
             deathPending = true;
             shakeOnDeath = true;
             deathElapsed = 0.f;
+            levelRenderer.update(dt, player, cubes, spikes, *finishCube, true, true);
             return;
         }
     }
+
+    levelRenderer.update(dt, player, cubes, spikes, *finishCube, false, false);
 
     if (!restartRequested && player.getPosition().z < -500.f)
     {
@@ -505,42 +525,35 @@ void LevelState::render(sf::RenderWindow& window)
     });
     Display::setView(window,worldView);
 
-    for (const auto& cube:cubes)
-    {
-        renderCubeSlice(window,*cube,playerPosition,playerAngle,sf::Color(70,110,180));
-    }
-    for (const auto& spike:spikes)
-    {
-        renderCubeSlice(window,*spike,playerPosition,playerAngle,sf::Color(220,50,50));
-    }
-
-    renderCubeSlice(window,*finishCube,playerPosition,playerAngle,sf::Color(255,210,40));
-
-    const sf::Vector2f playerSize = player.getSize();
-    sf::RectangleShape playerShape({playerSize.x,playerSize.y});
-    playerShape.setPosition({
-        forwardPosition(playerPosition,forward),
-        -playerPosition.z - playerSize.y
-    });
-    playerShape.setFillColor(sf::Color(240,70,70));
-    window.draw(playerShape);
+    levelRenderer.renderWorld(
+        window,
+        worldView,
+        player,
+        cubes,
+        spikes,
+        *finishCube,
+        deathPending && shakeOnDeath
+    );
 
     Display::setView(window,Display::virtualCenter - shakeOffset);
+    levelRenderer.renderScreenOverlay(window, shakeOffset);
 
-    timerText.setString("TIME  " + formatTime(levelTime));
-    timerPanel.setPosition({24.f,24.f});
-    timerText.setPosition({42.f,38.f});
-    window.draw(timerPanel);
-    window.draw(timerText);
+    UIStyle::drawPanel(window, {{24.f, 24.f}, {200.f, 70.f}});
+    timerCaption.setPosition({42.f, 34.f});
+    timerText.setString(formatTime(levelTime));
+    timerText.setPosition({42.f, 50.f});
+    UIStyle::drawTextWithShadow(window, timerCaption);
+    UIStyle::drawTextWithShadow(window, timerText);
 
-    angleText.setString("ANGLE  " + formatAngle(playerAngle) + " deg");
-    anglePanel.setPosition({230.f,24.f});
-    window.draw(anglePanel);
-    angleIndicator.setPosition({325.f,61.f});
+    UIStyle::drawPanel(window, {{240.f, 24.f}, {204.f, 102.f}});
+    const sf::Vector2f dialCenter{342.f, 64.f};
+    drawCompassReticle(window, dialCenter, 28.f);
+    angleIndicator.setPosition(dialCenter);
     angleIndicator.setRotation(sf::degrees(-playerAngle * 180.f / 3.14159265358979323846f));
     window.draw(angleIndicator);
-    angleText.setPosition({246.f,91.f});
-    window.draw(angleText);
+    angleText.setString("ANGLE  " + formatAngle(playerAngle) + " deg");
+    UITheme::centerText(angleText, {342.f, 108.f});
+    UIStyle::drawTextWithShadow(window, angleText);
 
     Display::setView(window,Display::virtualCenter);
 

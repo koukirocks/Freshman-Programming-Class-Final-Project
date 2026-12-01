@@ -13,6 +13,8 @@ public:
     void render(sf::RenderWindow& window) const override;
 
     sf::Vector3f getMovementDelta() const;
+    sf::Vector3f getStartPosition() const;
+    sf::Vector3f getTravel() const;
 
 private:
     sf::Vector3f startPosition;

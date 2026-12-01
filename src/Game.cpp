@@ -1,9 +1,10 @@
 #include "Game.hpp"
+#include "UITheme.hpp"
 
 Game::Game()
     : window(
         sf::VideoMode({1280, 720}),
-        "My Game",
+        "2-3D Platformer",
         sf::Style::Titlebar | sf::Style::Close | sf::Style::Resize
     ),
     assets(),
@@ -37,7 +38,7 @@ void Game::run()
         }
         Display::setView(window,Display::virtualCenter);
         stateStack.update(dt,window);
-        window.clear();
+        window.clear(UITheme::background);
         stateStack.render(window);
         window.display();
     }

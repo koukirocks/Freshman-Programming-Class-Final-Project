@@ -11,8 +11,13 @@ class Button
 private:
     std::variant<sf::RectangleShape, sf::CircleShape> shape;
     sf::Color hoveredColor, normalColor;
+    sf::Color currentFillColor;
+    sf::Color borderColor{76, 201, 240};
+    sf::Color normalTextColor{8, 17, 31};
+    sf::Color hoveredTextColor{8, 17, 31};
+    bool hasCustomHoveredTextColor = false;
     sf::Text text;
-    bool hovered;
+    bool hovered = false;
 
 public:
     Button(
@@ -29,6 +34,9 @@ public:
     void setRadius(float radius);
     void setButtonColor(sf::Color color);
     void setTextColor(sf::Color color);
+    void setTextHoverColor(sf::Color color);
+    void setBorderColor(sf::Color color);
+    void setSecondaryStyle();
     void update(sf::Vector2f mousePosition);
     void render(sf::RenderWindow& window);
 };

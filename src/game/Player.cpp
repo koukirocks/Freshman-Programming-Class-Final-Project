@@ -349,6 +349,21 @@ float Player::getAngle() const
     return angle;
 }
 
+bool Player::getIsOnGround() const
+{
+    return isOnGround;
+}
+
+float Player::getUpSpeed() const
+{
+    return upSpeed;
+}
+
+float Player::getForwardSpeed() const
+{
+    return forwardSpeed;
+}
+
 bool Player::collidesWith(const Cube& cube) const
 {
     return overlaps(size,angle,position,cube,true,true);

@@ -12,6 +12,8 @@ class InstructState : public State
 private:
     AssetManager& assets;
     sf::Text text;
+    sf::Text headerText;
+    sf::Text skipHintText;
     std::vector<Button> buttons;
     std::vector<LevelInstructionData> instructions;
     std::size_t currentInstruction;
@@ -27,6 +29,6 @@ public:
         int levelIndex
     );
     void processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window) override;
-    void update(float dt,sf::RenderWindow& window) override;
+    void update(float dt, sf::RenderWindow& window) override;
     void render(sf::RenderWindow& window) override;
 };

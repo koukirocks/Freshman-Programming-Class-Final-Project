@@ -1,46 +1,93 @@
 #include "states/MenuState.hpp"
-#include "objects/Button.hpp"
+
 #include "AssetManager.hpp"
+#include "Display.hpp"
+#include "UIStyle.hpp"
 #include "UITheme.hpp"
+#include "objects/Button.hpp"
 
 #include <SFML/Graphics.hpp>
 
-MenuState::MenuState(AssetManager& assets,std::queue<StateRequest> &stateRequests):
-State(assets,stateRequests)
-{
-    Button playButton(
-        sf::RectangleShape(),
-        UITheme::accentHover,
-        UITheme::accent,
-        [&]{
-            sf::Text t(
-                assets.getFont("assets/fonts/NotoSansSC.ttf"),
-                "Play",
-                60
-            );
-            t.setFillColor(UITheme::buttonText);
-            return t;
-        }(),
-        assets
-    );
-    playButton.setPosition({640,440});
-    playButton.setSize({300,64});
-    buttons.push_back(
-        playButton
-    );
-    sf::Text title(
-        assets.getFont("assets/fonts/NotoSansSC.ttf"),
-        "2-3D PLATFORMER",
-        52
-    );
-    title.setStyle(sf::Text::Bold);
+#include <cmath>
 
-    sf::FloatRect titleBounds = title.getLocalBounds();
-    UITheme::centerText(title, {640,195});
-    texts.push_back(
-        title
-    );
-    panel = UITheme::makePanel({370,120}, {540,440});
+namespace
+{
+    void drawSliceCubeEmblem(sf::RenderTarget& target, sf::Vector2f center, float time)
+    {
+        const float bob = std::sin(time * 2.2f) * 3.f;
+        const sf::Vector2f c{center.x, center.y + bob};
+
+        sf::VertexArray cube(sf::PrimitiveType::Triangles);
+        const float rx = 28.f;
+        const float ry = 14.f;
+        const float h = 28.f;
+
+        const sf::Vector2f top{c.x, c.y - ry - h * 0.5f};
+        const sf::Vector2f left{c.x - rx, c.y - h * 0.5f};
+        const sf::Vector2f right{c.x + rx, c.y - h * 0.5f};
+        const sf::Vector2f frontTop{c.x, c.y + ry - h * 0.5f};
+
+        const sf::Vector2f leftBot{left.x, left.y + h};
+        const sf::Vector2f rightBot{right.x, right.y + h};
+        const sf::Vector2f frontBot{frontTop.x, frontTop.y + h};
+
+        // Top face (icy frost)
+        const sf::Color topCol(142, 226, 252, 235);
+        cube.append(sf::Vertex{top, topCol, {}});
+        cube.append(sf::Vertex{right, topCol, {}});
+        cube.append(sf::Vertex{frontTop, topCol, {}});
+        cube.append(sf::Vertex{top, topCol, {}});
+        cube.append(sf::Vertex{frontTop, topCol, {}});
+        cube.append(sf::Vertex{left, topCol, {}});
+
+        // Left face (medium slate)
+        const sf::Color leftCol(48, 86, 136, 235);
+        cube.append(sf::Vertex{left, leftCol, {}});
+        cube.append(sf::Vertex{frontTop, leftCol, {}});
+        cube.append(sf::Vertex{frontBot, leftCol, {}});
+        cube.append(sf::Vertex{left, leftCol, {}});
+        cube.append(sf::Vertex{frontBot, leftCol, {}});
+        cube.append(sf::Vertex{leftBot, leftCol, {}});
+
+        // Right face (deep indigo)
+        const sf::Color rightCol(28, 52, 92, 235);
+        cube.append(sf::Vertex{frontTop, rightCol, {}});
+        cube.append(sf::Vertex{right, rightCol, {}});
+        cube.append(sf::Vertex{rightBot, rightCol, {}});
+        cube.append(sf::Vertex{frontTop, rightCol, {}});
+        cube.append(sf::Vertex{rightBot, rightCol, {}});
+        cube.append(sf::Vertex{frontBot, rightCol, {}});
+
+        // Glowing cyan vertical slice plane cutting diagonally through cube
+        const sf::Color sliceCol(128, 238, 255, 220);
+        const sf::Vector2f s0{c.x - 16.f, top.y - 4.f};
+        const sf::Vector2f s1{c.x + 16.f, top.y + 4.f};
+        const sf::Vector2f s2{c.x + 16.f, frontBot.y + 4.f};
+        const sf::Vector2f s3{c.x - 16.f, frontBot.y - 4.f};
+
+        cube.append(sf::Vertex{s0, sf::Color(76, 201, 240, 45), {}});
+        cube.append(sf::Vertex{s1, sf::Color(76, 201, 240, 45), {}});
+        cube.append(sf::Vertex{s2, sf::Color(76, 201, 240, 110), {}});
+        cube.append(sf::Vertex{s0, sf::Color(76, 201, 240, 45), {}});
+        cube.append(sf::Vertex{s2, sf::Color(76, 201, 240, 110), {}});
+        cube.append(sf::Vertex{s3, sf::Color(76, 201, 240, 110), {}});
+
+        // Slice laser rim
+        cube.append(sf::Vertex{{c.x - 2.f, top.y + 3.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 2.f, top.y + 3.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 2.f, frontBot.y - 2.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x - 2.f, top.y + 3.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 2.f, frontBot.y - 2.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x - 2.f, frontBot.y - 2.f}, sliceCol, {}});
+
+        target.draw(cube);
+    }
+}
+
+MenuState::MenuState(AssetManager& assets, std::queue<StateRequest>& stateRequests)
+    : State(assets, stateRequests),
+      backdrop(false, false)
+{
     sf::Sprite background(assets.getTexture("assets/images/menu_background.png"));
     const sf::Vector2u textureSize = background.getTexture().getSize();
     background.setScale({
@@ -48,6 +95,36 @@ State(assets,stateRequests)
         Display::virtualResolution.y / static_cast<float>(textureSize.y)
     });
     sprites.push_back(std::move(background));
+
+    Button playButton(
+        sf::RectangleShape(),
+        UITheme::accentHover,
+        UITheme::accent,
+        [&] {
+            sf::Text t(assets.getFont("assets/fonts/NotoSansSC.ttf"), "PLAY", 30);
+            t.setFillColor(UITheme::buttonText);
+            return t;
+        }(),
+        assets
+    );
+    playButton.setPosition({640.f, 430.f});
+    playButton.setSize({290.f, 62.f});
+    buttons.push_back(playButton);
+
+    sf::Text title = UITheme::makeText(assets, "2-3D PLATFORMER", 50, UITheme::text);
+    UITheme::centerText(title, {640.f, 272.f});
+    texts.push_back(title);
+
+    sf::Text subtitle = UITheme::makeText(
+        assets,
+        "ROTATE THE SLICE  |  DISCOVER THE PATH",
+        16,
+        UITheme::accent
+    );
+    UITheme::centerText(subtitle, {640.f, 320.f});
+    texts.push_back(subtitle);
+
+    panel = UITheme::makePanel({340.f, 140.f}, {600.f, 366.f});
 }
 
 void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -59,22 +136,39 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
     {
         if (mousePressed->button == sf::Mouse::Button::Left)
         {
-            if (buttons[0].isHovered()) {
+            if (buttons[0].isHovered(Display::mousePosition(window)))
+            {
                 stateRequests.push(
-                    StateRequest(StateRequest::Type::Pop,StateID::Null)
+                    StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
                 stateRequests.push(
-                    StateRequest(StateRequest::Type::Push,StateID::LevelSelect)
-                );       
+                    StateRequest(StateRequest::Type::Push, StateID::LevelSelect)
+                );
             }
+        }
+    }
+    else if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
+    {
+        if (keyPressed->scancode == sf::Keyboard::Scan::Enter
+            || keyPressed->scancode == sf::Keyboard::Scan::Space)
+        {
+            stateRequests.push(
+                StateRequest(StateRequest::Type::Pop, StateID::Null)
+            );
+            stateRequests.push(
+                StateRequest(StateRequest::Type::Push, StateID::LevelSelect)
+            );
         }
     }
 }
 
-void MenuState::update(float dt,sf::RenderWindow& window)
+void MenuState::update(float dt, sf::RenderWindow& window)
 {
+    elapsed += std::clamp(dt, 0.f, 0.05f);
+    backdrop.update(dt);
     const sf::Vector2f mousePosition = Display::mousePosition(window);
-    for (auto& button:buttons) button.update(mousePosition);
+    for (auto& button : buttons)
+        button.update(mousePosition);
 }
 
 void MenuState::render(sf::RenderWindow& window)
@@ -83,10 +177,19 @@ void MenuState::render(sf::RenderWindow& window)
     sf::View menuView = window.getView();
     window.setView(menuView);
 
-    for (auto& sprite:sprites) window.draw(sprite);
-    window.draw(panel);
-    for (auto& button:buttons) button.render(window);
-    for (auto& text:texts) window.draw(text);
+    for (auto& sprite : sprites)
+        window.draw(sprite);
+
+    backdrop.renderParticlesOnly(window, Display::virtualResolution);
+
+    UIStyle::drawPanel(window, {{340.f, 140.f}, {600.f, 366.f}});
+    drawSliceCubeEmblem(window, {640.f, 198.f}, elapsed);
+    UIStyle::drawDivider(window, 640.f, 354.f, 420.f);
+
+    for (auto& button : buttons)
+        button.render(window);
+    for (auto& text : texts)
+        UIStyle::drawTextWithShadow(window, text);
 
     window.setView(previousView);
 }

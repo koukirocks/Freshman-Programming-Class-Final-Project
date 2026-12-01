@@ -1,56 +1,57 @@
 #include "states/PauseState.hpp"
 
-#include <algorithm>
-#include <array>
-#include <cmath>
-#include <stdexcept>
-#include <vector>
-
-#include <SFML/Graphics.hpp>
+#include "UIStyle.hpp"
 #include "UITheme.hpp"
 
-PauseState::PauseState(AssetManager& assets,std::queue<StateRequest>& stateRequests):
-State(assets,stateRequests),
-text(assets.getFont("assets/fonts/NotoSansSC.ttf"),"PAUSED",42)
-{
-    text.setStyle(sf::Text::Bold);
-text.setFillColor(UITheme::text);
-UITheme::centerText(text, {640,115});
-panel = UITheme::makePanel({80,24}, {1120,672});
+#include <SFML/Graphics.hpp>
 
-    Button ResumeButton(
+PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequests)
+    : State(assets, stateRequests),
+      text(UITheme::makeText(assets, "PAUSED", 40, UITheme::text)),
+      hintText(UITheme::makeText(assets, "PRESS ESC TO RESUME", 14, UITheme::mutedText))
+{
+    UITheme::centerText(text, {640.f, 202.f});
+    UITheme::centerText(hintText, {640.f, 524.f});
+    panel = UITheme::makePanel({420.f, 148.f}, {440.f, 416.f});
+
+    Button resumeButton(
         sf::RectangleShape(),
         UITheme::accentHover,
         UITheme::accent,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"),"RESUME",28),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESUME", 24),
         assets
     );
-    ResumeButton.setPosition({640,220});
-    ResumeButton.setSize({240,56});
-    ResumeButton.setTextColor(UITheme::buttonText);
-    buttons.push_back(ResumeButton);
+    resumeButton.setPosition({640.f, 294.f});
+    resumeButton.setSize({260.f, 54.f});
+    resumeButton.setTextColor(UITheme::buttonText);
+    buttons.push_back(resumeButton);
 
     Button levelSelectButton(
-        sf::RectangleShape(), UITheme::accentHover, UITheme::accent,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "LEVEL SELECT", 20), assets
+        sf::RectangleShape(),
+        UITheme::secondaryButtonHover,
+        UITheme::secondaryButton,
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "LEVEL SELECT", 20),
+        assets
     );
-    levelSelectButton.setPosition({640,300});
-    levelSelectButton.setSize({240,56});
-    levelSelectButton.setTextColor(UITheme::buttonText);
+    levelSelectButton.setPosition({640.f, 368.f});
+    levelSelectButton.setSize({260.f, 52.f});
+    levelSelectButton.setSecondaryStyle();
     buttons.push_back(levelSelectButton);
 
     Button mainMenuButton(
-        sf::RectangleShape(), UITheme::accentHover, UITheme::accent,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 20), assets
+        sf::RectangleShape(),
+        UITheme::secondaryButtonHover,
+        UITheme::secondaryButton,
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 20),
+        assets
     );
-    mainMenuButton.setPosition({640,380});
-    mainMenuButton.setSize({240,56});
-    mainMenuButton.setTextColor(UITheme::buttonText);
+    mainMenuButton.setPosition({640.f, 442.f});
+    mainMenuButton.setSize({260.f, 52.f});
+    mainMenuButton.setSecondaryStyle();
     buttons.push_back(mainMenuButton);
 
     BG = sf::RectangleShape(Display::virtualResolution);
-    BG.setFillColor(sf::Color(0,0,0,100));
-    
+    BG.setFillColor(sf::Color(4, 8, 18, 175));
 }
 
 void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -67,20 +68,20 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         if (buttons[0].isHovered(mousePosition))
         {
             stateRequests.push(
-                StateRequest(StateRequest::Type::Pop,StateID::Null)
+                StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
         }
         else if (buttons[1].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Push,StateID::LevelSelect));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (buttons[2].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Push,StateID::Menu));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
         }
     }
     if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
@@ -88,22 +89,27 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
             stateRequests.push(
-                StateRequest(StateRequest::Type::Pop,StateID::Null)
+                StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
         }
     }
 }
 
-void PauseState::update(float dt,sf::RenderWindow& window)
+void PauseState::update(float dt, sf::RenderWindow& window)
 {
+    (void)dt;
     const sf::Vector2f mousePosition = Display::mousePosition(window);
-    for (auto& button:buttons) button.update(mousePosition);
+    for (auto& button : buttons)
+        button.update(mousePosition);
 }
 
 void PauseState::render(sf::RenderWindow& window)
 {
     window.draw(BG);
-    window.draw(panel);
-    window.draw(text);
-    for (auto& button:buttons) button.render(window);
+    UIStyle::drawPanel(window, {{420.f, 148.f}, {440.f, 416.f}});
+    UIStyle::drawDivider(window, 640.f, 240.f, 300.f);
+    UIStyle::drawTextWithShadow(window, text);
+    for (auto& button : buttons)
+        button.render(window);
+    UIStyle::drawTextWithShadow(window, hintText);
 }

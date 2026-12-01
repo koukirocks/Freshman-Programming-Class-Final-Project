@@ -1,14 +1,15 @@
 #include "states/LevelCompleteState.hpp"
 
+#include "LevelProgress.hpp"
+#include "UIStyle.hpp"
+#include "UITheme.hpp"
+#include "game/Level.hpp"
+
 #include <SFML/Graphics.hpp>
 
 #include <iomanip>
 #include <sstream>
 #include <stdexcept>
-
-#include "game/Level.hpp"
-#include "LevelProgress.hpp"
-#include "UITheme.hpp"
 
 namespace
 {
@@ -42,19 +43,23 @@ namespace
     Button makeButton(
         AssetManager& assets,
         const std::string& label,
-        sf::Vector2f position
+        sf::Vector2f position,
+        bool primary
     )
     {
         Button button(
             sf::RectangleShape(),
             UITheme::accentHover,
             UITheme::accent,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 20),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, primary ? 22u : 19u),
             assets
         );
         button.setPosition(position);
-        button.setSize({240,56});
-        button.setTextColor(UITheme::buttonText);
+        button.setSize({270.f, primary ? 54.f : 50.f});
+        if (primary)
+            button.setTextColor(UITheme::buttonText);
+        else
+            button.setSecondaryStyle();
         return button;
     }
 }
@@ -65,23 +70,25 @@ LevelCompleteState::LevelCompleteState(
     int _levelIndex,
     float completionTime,
     int _stars
-):
-State(assets,stateRequests),
-text(assets.getFont("assets/fonts/NotoSansSC.ttf"),"LEVEL COMPLETE",40),
-timeLabel(assets.getFont("assets/fonts/NotoSansSC.ttf"),"",32),
-levelIndex(_levelIndex),
-stars(_stars),
-hasNextLevel(false),
-filledStars{
-    sf::Sprite(assets.getTexture("assets/images/star_filled.png")),
-    sf::Sprite(assets.getTexture("assets/images/star_filled.png")),
-    sf::Sprite(assets.getTexture("assets/images/star_filled.png"))
-},
-emptyStars{
-    sf::Sprite(assets.getTexture("assets/images/star_empty.png")),
-    sf::Sprite(assets.getTexture("assets/images/star_empty.png")),
-    sf::Sprite(assets.getTexture("assets/images/star_empty.png"))
-}
+)
+    : State(assets, stateRequests),
+      text(UITheme::makeText(assets, "LEVEL COMPLETE", 38, UITheme::text)),
+      timeLabel(UITheme::makeText(assets, "", 30, UITheme::accent)),
+      bestTimeLabel(UITheme::makeText(assets, "", 18, UITheme::mutedText)),
+      levelIndex(_levelIndex),
+      stars(_stars),
+      hasNextLevel(false),
+      filledStars{
+          sf::Sprite(assets.getTexture("assets/images/star_filled.png")),
+          sf::Sprite(assets.getTexture("assets/images/star_filled.png")),
+          sf::Sprite(assets.getTexture("assets/images/star_filled.png"))
+      },
+      emptyStars{
+          sf::Sprite(assets.getTexture("assets/images/star_empty.png")),
+          sf::Sprite(assets.getTexture("assets/images/star_empty.png")),
+          sf::Sprite(assets.getTexture("assets/images/star_empty.png"))
+      },
+      sparkles(false, true)
 {
     const auto levelFiles = getLevelFiles();
     if (levelIndex < 0 || levelIndex >= static_cast<int>(levelFiles.size()))
@@ -90,62 +97,53 @@ emptyStars{
 
     const LevelData level = loadLevel(levelFiles[levelIndex]);
 
-    text.setStyle(sf::Text::Bold);
-    timeLabel.setStyle(sf::Text::Bold);
-    text.setFillColor(UITheme::text);
-    UITheme::centerText(text, {640,115});
+    backdropDim = sf::RectangleShape(Display::virtualResolution);
+    backdropDim.setFillColor(sf::Color(4, 8, 18, 185));
 
-    timeLabel.setString("TIME  " + formatTime(completionTime));
-    timeLabel.setFillColor(UITheme::accent);
-    UITheme::centerText(timeLabel, {640,175});
+    UITheme::centerText(text, {640.f, 88.f});
 
-    sf::Text bestTimeLabel(
-        assets.getFont("assets/fonts/NotoSansSC.ttf"),
-        "BEST  " + formatTime(LevelProgress::getBestTime(levelIndex)),
-        22
-    );
-    bestTimeLabel.setStyle(sf::Text::Bold);
-    bestTimeLabel.setFillColor(UITheme::mutedText);
-    UITheme::centerText(bestTimeLabel, {640,205});
-    starStandards.push_back(std::move(bestTimeLabel));
+    timeLabel.setString("TIME   " + formatTime(completionTime));
+    UITheme::centerText(timeLabel, {640.f, 162.f});
+
+    bestTimeLabel.setString("BEST   " + formatTime(LevelProgress::getBestTime(levelIndex)));
+    UITheme::centerText(bestTimeLabel, {640.f, 198.f});
 
     for (std::size_t star = 0; star < 3; ++star)
     {
         const sf::Vector2f center{
-            640.f + 72.f * (static_cast<float>(star) - 1.f),
-            265.f
+            640.f + 86.f * (static_cast<float>(star) - 1.f),
+            266.f
         };
         filledStars[star].setOrigin({32.f, 32.f});
         emptyStars[star].setOrigin({32.f, 32.f});
         filledStars[star].setPosition(center);
         emptyStars[star].setPosition(center);
-        filledStars[star].setScale({0.8f, 0.8f});
-        emptyStars[star].setScale({0.8f, 0.8f});
+        filledStars[star].setScale({0.84f, 0.84f});
+        emptyStars[star].setScale({0.84f, 0.84f});
 
-        sf::Text standard(
-            assets.getFont("assets/fonts/NotoSansSC.ttf"),
+        sf::Text standard = UITheme::makeText(
+            assets,
             formatStandard(level.starTimes[2 - star]),
-            16
+            15,
+            (static_cast<int>(star) < stars) ? UITheme::gold : UITheme::mutedText
         );
-        standard.setStyle(sf::Text::Bold);
-        standard.setFillColor(UITheme::mutedText);
         UITheme::centerText(standard, {center.x, 314.f});
         starStandards.push_back(std::move(standard));
     }
 
-    panel = UITheme::makePanel({80,24}, {1120,672});
+    panel = UITheme::makePanel({360.f, 40.f}, {560.f, 640.f});
     if (hasNextLevel)
     {
-        buttons.push_back(makeButton(assets, "NEXT LEVEL", {640,385}));
-        buttons.push_back(makeButton(assets, "RETRY", {640,465}));
-        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640,545}));
-        buttons.push_back(makeButton(assets, "MAIN MENU", {640,625}));
+        buttons.push_back(makeButton(assets, "NEXT LEVEL", {640.f, 392.f}, true));
+        buttons.push_back(makeButton(assets, "RETRY", {640.f, 464.f}, false));
+        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640.f, 536.f}, false));
+        buttons.push_back(makeButton(assets, "MAIN MENU", {640.f, 608.f}, false));
     }
     else
     {
-        buttons.push_back(makeButton(assets, "RETRY", {640,385}));
-        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640,465}));
-        buttons.push_back(makeButton(assets, "MAIN MENU", {640,545}));
+        buttons.push_back(makeButton(assets, "RETRY", {640.f, 398.f}, true));
+        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640.f, 472.f}, false));
+        buttons.push_back(makeButton(assets, "MAIN MENU", {640.f, 546.f}, false));
     }
 }
 
@@ -165,7 +163,7 @@ void LevelCompleteState::processEvent(
         const sf::Vector2f mousePosition = Display::mousePosition(window);
         if (hasNextLevel && buttons[0].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
                 StateID::Level,
@@ -174,7 +172,7 @@ void LevelCompleteState::processEvent(
         }
         else if (buttons[hasNextLevel ? 1 : 0].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
                 StateID::Level,
@@ -183,38 +181,68 @@ void LevelCompleteState::processEvent(
         }
         else if (buttons[hasNextLevel ? 2 : 1].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Push,StateID::LevelSelect));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (buttons[hasNextLevel ? 3 : 2].isHovered(mousePosition))
         {
-            stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
-            stateRequests.push(StateRequest(StateRequest::Type::Push,StateID::Menu));
+            stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
+            stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
         }
     }
 }
 
-void LevelCompleteState::update(float dt,sf::RenderWindow& window)
+void LevelCompleteState::update(float dt, sf::RenderWindow& window)
 {
+    sparkles.update(dt);
     const sf::Vector2f mousePosition = Display::mousePosition(window);
-    for (auto& button:buttons)
+    for (auto& button : buttons)
         button.update(mousePosition);
 }
 
 void LevelCompleteState::render(sf::RenderWindow& window)
 {
-    window.draw(panel);
-    window.draw(text);
-    window.draw(timeLabel);
+    window.draw(backdropDim);
+    sparkles.renderParticlesOnly(window, Display::virtualResolution);
+
+    UIStyle::drawPanel(window, {{360.f, 40.f}, {560.f, 640.f}}, UITheme::gold);
+    UIStyle::drawDivider(window, 640.f, 122.f, 380.f, UITheme::gold);
+
+    UIStyle::drawBadge(
+        window,
+        {{430.f, 138.f}, {420.f, 80.f}},
+        sf::Color(16, 32, 58, 235),
+        sf::Color(10, 20, 38, 240),
+        sf::Color(76, 201, 240, 120)
+    );
+
+    UIStyle::drawTextWithShadow(window, text);
+    UIStyle::drawTextWithShadow(window, timeLabel);
+    UIStyle::drawTextWithShadow(window, bestTimeLabel);
+
     for (int star = 0; star < 3; ++star)
     {
         if (star < stars)
+        {
+            const sf::Vector2f pos = filledStars[star].getPosition();
+            sf::CircleShape glow(32.f);
+            glow.setOrigin({32.f, 32.f});
+            glow.setPosition(pos);
+            glow.setFillColor(sf::Color(255, 212, 82, 34));
+            window.draw(glow, sf::RenderStates(sf::BlendAdd));
             window.draw(filledStars[star]);
+        }
         else
+        {
             window.draw(emptyStars[star]);
+        }
     }
-    for (auto& standard:starStandards)
-        window.draw(standard);
-    for (auto& button:buttons)
+
+    for (auto& standard : starStandards)
+        UIStyle::drawTextWithShadow(window, standard);
+
+    UIStyle::drawDivider(window, 640.f, 344.f, 360.f, sf::Color(76, 201, 240, 140));
+
+    for (auto& button : buttons)
         button.render(window);
 }

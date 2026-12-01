@@ -11,6 +11,10 @@ namespace UITheme
     inline constexpr sf::Color panelBorder{76, 201, 240};
     inline constexpr sf::Color accent{76, 201, 240};
     inline constexpr sf::Color accentHover{128, 232, 255};
+    inline constexpr sf::Color secondaryButton{22, 46, 78};
+    inline constexpr sf::Color secondaryButtonHover{36, 76, 122};
+    inline constexpr sf::Color gold{255, 212, 82};
+    inline constexpr sf::Color coral{255, 96, 138};
     inline constexpr sf::Color text{235, 244, 255};
     inline constexpr sf::Color mutedText{157, 181, 207};
     inline constexpr sf::Color buttonText{8, 17, 31};

@@ -2,6 +2,7 @@
 
 #include "State.hpp"
 #include "game/Level.hpp"
+#include "game/LevelRenderer.hpp"
 #include "game/Player.hpp"
 #include "game/FinishCube.hpp"
 
@@ -16,6 +17,7 @@ private:
     std::vector<std::unique_ptr<Cube>> spikes;
     std::unique_ptr<FinishCube> finishCube;
     Player player;
+    LevelRenderer levelRenderer;
     sf::Vector3f cameraPosition;
     float cameraAngle;
     sf::View worldView;
@@ -32,6 +34,7 @@ private:
     float levelTime;
     int earnedStars;
     sf::RectangleShape timerPanel;
+    sf::Text timerCaption;
     sf::Text timerText;
     sf::RectangleShape anglePanel;
     sf::Text angleText;

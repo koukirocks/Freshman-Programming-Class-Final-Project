@@ -49,6 +49,16 @@ sf::Vector3f MovingCube::getMovementDelta() const
     return getPosition() - previousPosition;
 }
 
+sf::Vector3f MovingCube::getStartPosition() const
+{
+    return startPosition;
+}
+
+sf::Vector3f MovingCube::getTravel() const
+{
+    return travel;
+}
+
 void MovingCube::render(sf::RenderWindow& window) const
 {
 }

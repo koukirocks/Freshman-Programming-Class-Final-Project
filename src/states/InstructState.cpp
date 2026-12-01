@@ -1,21 +1,24 @@
 #include "states/InstructState.hpp"
 
+#include "UIStyle.hpp"
+#include "UITheme.hpp"
+
 #include <SFML/Graphics.hpp>
 
 #include <algorithm>
-#include "UITheme.hpp"
-
 #include <stdexcept>
 
 InstructState::InstructState(
     AssetManager& assets,
     std::queue<StateRequest>& stateRequests,
     int levelIndex
-):
-State(assets,stateRequests),
-assets(assets),
-text(assets.getFont("assets/fonts/NotoSansSC.ttf"),"",1),
-currentInstruction(0)
+)
+    : State(assets, stateRequests),
+      assets(assets),
+      text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "", 1),
+      headerText(UITheme::makeText(assets, "", 14, UITheme::accent)),
+      skipHintText(UITheme::makeText(assets, "ESC  SKIP", 14, UITheme::mutedText)),
+      currentInstruction(0)
 {
     const auto levelFiles = getLevelFiles();
     if (levelIndex < 0 || levelIndex >= static_cast<int>(levelFiles.size()))
@@ -25,15 +28,22 @@ currentInstruction(0)
     instructions = level.instructions;
 
     BG = sf::RectangleShape(Display::virtualResolution);
-    BG.setFillColor(sf::Color(0,0,0,100));
-    panel = UITheme::makePanel({24,20}, {1232,680});
+    BG.setFillColor(sf::Color(4, 8, 18, 165));
+    panel = UITheme::makePanel({140.f, 52.f}, {1000.f, 582.f});
 
+    UITheme::centerText(skipHintText, {1048.f, 80.f});
     showInstruction();
 }
 
 void InstructState::showInstruction()
 {
     const LevelInstructionData& instruction = instructions[currentInstruction];
+    headerText.setString(
+        "GUIDE   " + std::to_string(currentInstruction + 1)
+        + " / " + std::to_string(instructions.size())
+    );
+    UITheme::centerText(headerText, {244.f, 80.f});
+
     text.setString(sf::String::fromUtf8(
         instruction.text.begin(),
         instruction.text.end()
@@ -54,7 +64,7 @@ void InstructState::showInstruction()
                 instruction.buttonText.begin(),
                 instruction.buttonText.end()
             ),
-            std::min(instruction.textSize, 30u)
+            std::min(instruction.textSize, 28u)
         ),
         assets
     );
@@ -81,7 +91,7 @@ void InstructState::processEvent(const std::optional<sf::Event>& event, sf::Rend
                 showInstruction();
             else
                 stateRequests.push(
-                    StateRequest(StateRequest::Type::Pop,StateID::Null)
+                    StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
         }
     }
@@ -90,22 +100,54 @@ void InstructState::processEvent(const std::optional<sf::Event>& event, sf::Rend
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
             stateRequests.push(
-                StateRequest(StateRequest::Type::Pop,StateID::Null)
+                StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
+        }
+        else if (keyPressed->scancode == sf::Keyboard::Scan::Enter
+            || keyPressed->scancode == sf::Keyboard::Scan::Space)
+        {
+            if (++currentInstruction < instructions.size())
+                showInstruction();
+            else
+                stateRequests.push(
+                    StateRequest(StateRequest::Type::Pop, StateID::Null)
+                );
         }
     }
 }
 
-void InstructState::update(float dt,sf::RenderWindow& window)
+void InstructState::update(float dt, sf::RenderWindow& window)
 {
+    (void)dt;
     const sf::Vector2f mousePosition = Display::mousePosition(window);
-    for (auto& button:buttons) button.update(mousePosition);
+    for (auto& button : buttons)
+        button.update(mousePosition);
 }
 
 void InstructState::render(sf::RenderWindow& window)
 {
     window.draw(BG);
-    window.draw(panel);
-    window.draw(text);
-    for (auto& button:buttons) button.render(window);
+    UIStyle::drawPanel(window, {{140.f, 52.f}, {1000.f, 582.f}});
+
+    UIStyle::drawBadge(
+        window,
+        {{168.f, 66.f}, {152.f, 28.f}},
+        sf::Color(18, 38, 68, 235),
+        sf::Color(12, 24, 46, 240),
+        sf::Color(76, 201, 240, 150)
+    );
+    UIStyle::drawBadge(
+        window,
+        {{990.f, 66.f}, {116.f, 28.f}},
+        sf::Color(14, 28, 52, 220),
+        sf::Color(10, 20, 38, 230),
+        sf::Color(76, 201, 240, 90)
+    );
+
+    UIStyle::drawTextWithShadow(window, headerText);
+    UIStyle::drawTextWithShadow(window, skipHintText);
+    UIStyle::drawTextWithShadow(window, text);
+    UIStyle::drawDivider(window, 640.f, 496.f, 840.f);
+    for (auto& button : buttons)
+        button.render(window);
 }
