@@ -93,7 +93,9 @@ LevelCompleteState::LevelCompleteState(
     const auto levelFiles = getLevelFiles();
     if (levelIndex < 0 || levelIndex >= static_cast<int>(levelFiles.size()))
         throw std::out_of_range("Completed level does not exist");
-    hasNextLevel = levelIndex + 1 < static_cast<int>(levelFiles.size());
+    const auto unlockedLevels = LevelProgress::getUnlockedLevels(getLevelTypes(levelFiles));
+    hasNextLevel = levelIndex + 1 < static_cast<int>(levelFiles.size())
+        && unlockedLevels[static_cast<std::size_t>(levelIndex + 1)];
 
     const LevelData level = loadLevel(levelFiles[levelIndex]);
 

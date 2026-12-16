@@ -31,8 +31,16 @@ struct LevelInstructionData
     sf::Vector2f buttonSize;
 };
 
+enum class LevelType
+{
+    Tutorial,
+    Normal,
+    Hard
+};
+
 struct LevelData
 {
+    LevelType type = LevelType::Normal;
     sf::Vector3f playerPosition;
     sf::Vector2f playerSize;
     std::vector<LevelCubeData> cubes;
@@ -41,7 +49,12 @@ struct LevelData
     LevelCubeData finish;
     std::vector<LevelInstructionData> instructions;
     std::array<float, 3> starTimes;
+    bool allowJump = true;
+    bool allowRotate = true;
+    bool allowCameraPan = true;
+    bool allowRestart = true;
 };
 
 std::vector<std::filesystem::path> getLevelFiles();
 LevelData loadLevel(const std::filesystem::path& path);
+std::vector<LevelType> getLevelTypes(const std::vector<std::filesystem::path>& levelFiles);

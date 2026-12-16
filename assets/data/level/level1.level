@@ -1,7 +1,9 @@
 # Created with Freshman Level Editor
+tutorial
 player_position -350 50 200
 player_size 80 80
 star_times 15 30 60
-instruction "使用 A 和 D 左右移動。\n到達金色終點即可完成關卡。" 220 105 32 "開始" 640 555 180 54
-cube -400 0 0 1100 600 200
-finish 600 0 0 100 300 300
+disable_controls jump camera rotate restart
+instruction "用 A 和 D 左右移動，\n走到發光的金色方塊就過關" 220 220 30 "開始" 640 555 180 54
+cube -400 0 0 500 600 200
+finish 100 0 0 100 300 300

@@ -1,5 +1,6 @@
 #include "states/LevelState.hpp"
 
+#include "GameSettings.hpp"
 #include "game/ObstacleCube.hpp"
 #include "game/MovingCube.hpp"
 #include "game/SpikeCube.hpp"
@@ -18,6 +19,7 @@
 constexpr float edgeMargin = 100.f; // pixels from the window edge before the world starts scrolling
 constexpr float cameraMoveSpeed = 500.f;
 constexpr float cameraFollowResponsiveness = 12.f;
+constexpr float platformSpeedUpMultiplier = 3.f;
 
 namespace
 {
@@ -94,6 +96,342 @@ namespace
         hub.setPosition(center);
         hub.setFillColor(UITheme::text);
         target.draw(hub);
+    }
+
+    void appendRadarRect(
+        sf::VertexArray& verts,
+        float left,
+        float top,
+        float width,
+        float height,
+        sf::Color color
+    )
+    {
+        if (width <= 0.f || height <= 0.f)
+            return;
+
+        const float right = left + width;
+        const float bottom = top + height;
+        verts.append(sf::Vertex{{left, top}, color, {}});
+        verts.append(sf::Vertex{{right, top}, color, {}});
+        verts.append(sf::Vertex{{right, bottom}, color, {}});
+        verts.append(sf::Vertex{{left, top}, color, {}});
+        verts.append(sf::Vertex{{right, bottom}, color, {}});
+        verts.append(sf::Vertex{{left, bottom}, color, {}});
+    }
+
+    void appendRadarSegment(
+        sf::VertexArray& verts,
+        sf::Vector2f a,
+        sf::Vector2f b,
+        float thickness,
+        sf::Color color
+    )
+    {
+        const sf::Vector2f delta = b - a;
+        const float len = std::hypot(delta.x, delta.y);
+        if (len < 0.5f)
+            return;
+        const sf::Vector2f perp{-delta.y / len * (thickness * 0.5f), delta.x / len * (thickness * 0.5f)};
+        verts.append(sf::Vertex{a - perp, color, {}});
+        verts.append(sf::Vertex{b - perp, color, {}});
+        verts.append(sf::Vertex{b + perp, color, {}});
+        verts.append(sf::Vertex{a - perp, color, {}});
+        verts.append(sf::Vertex{b + perp, color, {}});
+        verts.append(sf::Vertex{a + perp, color, {}});
+    }
+
+    bool clipSegmentToRect(
+        sf::Vector2f& a,
+        sf::Vector2f& b,
+        const sf::FloatRect& rect
+    )
+    {
+        const float dx = b.x - a.x;
+        const float dy = b.y - a.y;
+        float t0 = 0.f;
+        float t1 = 1.f;
+        const float p[4] = {-dx, dx, -dy, dy};
+        const float q[4] = {
+            a.x - rect.position.x,
+            rect.position.x + rect.size.x - a.x,
+            a.y - rect.position.y,
+            rect.position.y + rect.size.y - a.y
+        };
+        for (int i = 0; i < 4; ++i)
+        {
+            if (std::abs(p[i]) < 1e-6f)
+            {
+                if (q[i] < 0.f)
+                    return false;
+            }
+            else
+            {
+                const float r = q[i] / p[i];
+                if (p[i] < 0.f)
+                {
+                    if (r > t1) return false;
+                    t0 = std::max(t0, r);
+                }
+                else
+                {
+                    if (r < t0) return false;
+                    t1 = std::min(t1, r);
+                }
+            }
+        }
+        const sf::Vector2f origA = a;
+        a = origA + sf::Vector2f{dx * t0, dy * t0};
+        b = origA + sf::Vector2f{dx * t1, dy * t1};
+        return true;
+    }
+
+    void renderMinimap(
+        sf::RenderTarget& target,
+        const Player& player,
+        const std::vector<std::unique_ptr<Cube>>& cubes,
+        const std::vector<std::unique_ptr<Cube>>& spikes,
+        const FinishCube& finishCube,
+        sf::Text& caption,
+        sf::Text& modeText
+    )
+    {
+        if (GameSettings::minimapMode == GameSettings::MinimapMode::Off)
+            return;
+
+        const bool fullMode = (GameSettings::minimapMode == GameSettings::MinimapMode::Full);
+        const sf::FloatRect panelBounds{{1054.f, 24.f}, {202.f, 212.f}};
+        const sf::FloatRect innerBounds{{1064.f, 52.f}, {182.f, 174.f}};
+        const sf::Vector2f center{
+            innerBounds.position.x + innerBounds.size.x * 0.5f,
+            innerBounds.position.y + innerBounds.size.y * 0.5f
+        };
+
+        UIStyle::drawPanel(target, panelBounds);
+        caption.setPosition({1068.f, 31.f});
+        UIStyle::drawTextWithShadow(target, caption);
+
+        modeText.setString(fullMode ? "FULL" : "TERRAIN");
+        modeText.setFillColor(fullMode ? sf::Color(88, 218, 180) : UITheme::accent);
+        const sf::FloatRect modeBounds = modeText.getLocalBounds();
+        modeText.setOrigin({modeBounds.position.x + modeBounds.size.x, modeBounds.position.y});
+        modeText.setPosition({1242.f, 33.f});
+        UIStyle::drawTextWithShadow(target, modeText);
+
+        sf::VertexArray bgVerts(sf::PrimitiveType::Triangles);
+        appendRadarRect(
+            bgVerts,
+            innerBounds.position.x,
+            innerBounds.position.y,
+            innerBounds.size.x,
+            innerBounds.size.y,
+            sf::Color(6, 13, 26, 235)
+        );
+        // Subtle crosshair grid
+        appendRadarRect(bgVerts, center.x - 0.5f, innerBounds.position.y, 1.f, innerBounds.size.y, sf::Color(76, 201, 240, 28));
+        appendRadarRect(bgVerts, innerBounds.position.x, center.y - 0.5f, innerBounds.size.x, 1.f, sf::Color(76, 201, 240, 28));
+        target.draw(bgVerts);
+
+        const float worldHalfSpan = fullMode ? 720.f : 520.f;
+        const float scale = (innerBounds.size.x * 0.5f) / worldHalfSpan;
+        const sf::Vector3f pPos = player.getPosition();
+        const sf::Vector2f pSize = player.getSize();
+        const float playerBottom = pPos.z;
+        const float playerTop = pPos.z + pSize.y;
+
+        const auto toRadar = [&](float wx, float wy) -> sf::Vector2f {
+            return {
+                center.x + (wx - pPos.x) * scale,
+                center.y - (wy - pPos.y) * scale
+            };
+        };
+
+        const auto drawBoxFootprint = [&](sf::VertexArray& verts, const Cube& cube, sf::Color fill, sf::Color border) {
+            const sf::Vector3f pos = cube.getPosition();
+            const sf::Vector3f size = cube.getSize();
+            const sf::Vector2f topLeft = toRadar(pos.x, pos.y + size.y);
+            const sf::Vector2f bottomRight = toRadar(pos.x + size.x, pos.y);
+
+            const float left = std::max(topLeft.x, innerBounds.position.x);
+            const float right = std::min(bottomRight.x, innerBounds.position.x + innerBounds.size.x);
+            const float top = std::max(topLeft.y, innerBounds.position.y);
+            const float bottom = std::min(bottomRight.y, innerBounds.position.y + innerBounds.size.y);
+            if (right <= left || bottom <= top)
+                return;
+
+            appendRadarRect(verts, left, top, right - left, bottom - top, fill);
+            const float b = 1.f;
+            if (right - left > 2.f && bottom - top > 2.f)
+            {
+                appendRadarRect(verts, left, top, right - left, b, border);
+                appendRadarRect(verts, left, bottom - b, right - left, b, border);
+                appendRadarRect(verts, left, top, b, bottom - top, border);
+                appendRadarRect(verts, right - b, top, b, bottom - top, border);
+            }
+        };
+
+        sf::VertexArray floorVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray wallVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray movingVerts(sf::PrimitiveType::Triangles);
+
+        const auto drawDefaultBlock = [&](const Cube& cube) {
+            const float cubeTop = cube.getPosition().z + cube.getSize().z;
+            if (cubeTop <= playerBottom + 20.f)
+            {
+                drawBoxFootprint(
+                    floorVerts,
+                    cube,
+                    sf::Color(42, 78, 120, 195),
+                    sf::Color(92, 152, 208, 150)
+                );
+            }
+            else
+            {
+                drawBoxFootprint(
+                    wallVerts,
+                    cube,
+                    sf::Color(96, 178, 240, 215),
+                    sf::Color(200, 240, 255, 225)
+                );
+            }
+        };
+
+        for (const auto& cube : cubes)
+        {
+            const sf::Vector3f pos = cube->getPosition();
+            const sf::Vector3f size = cube->getSize();
+            const float cubeBottom = pos.z;
+            const float cubeTop = pos.z + size.z;
+
+            // Hide high ceilings/roofs and far-below abyss blocks so corridors remain readable
+            if (cubeBottom > playerTop + 180.f || cubeTop < playerBottom - 260.f)
+                continue;
+
+            if (const auto* moving = dynamic_cast<const MovingCube*>(cube.get()))
+            {
+                const sf::Vector3f half = size * 0.5f;
+                sf::Vector2f t0 = toRadar(moving->getStartPosition().x + half.x, moving->getStartPosition().y + half.y);
+                sf::Vector2f t1 = toRadar(
+                    moving->getStartPosition().x + moving->getTravel().x + half.x,
+                    moving->getStartPosition().y + moving->getTravel().y + half.y
+                );
+                if (clipSegmentToRect(t0, t1, innerBounds))
+                    appendRadarSegment(movingVerts, t0, t1, 1.5f, sf::Color(76, 201, 240, 90));
+
+                drawBoxFootprint(
+                    movingVerts,
+                    *cube,
+                    sf::Color(68, 206, 242, 185),
+                    sf::Color(196, 248, 255, 220)
+                );
+            }
+            else
+            {
+                drawDefaultBlock(*cube);
+            }
+        }
+
+        sf::VertexArray spikeVerts(sf::PrimitiveType::Triangles);
+        for (const auto& spike : spikes)
+        {
+            const sf::Vector3f pos = spike->getPosition();
+            const sf::Vector3f size = spike->getSize();
+            if (pos.z > playerTop + 180.f || pos.z + size.z < playerBottom - 260.f)
+                continue;
+
+            if (fullMode)
+            {
+                drawBoxFootprint(
+                    spikeVerts,
+                    *spike,
+                    sf::Color(248, 86, 62, 210),
+                    sf::Color(255, 196, 120, 230)
+                );
+            }
+            else
+            {
+                drawDefaultBlock(*spike);
+            }
+        }
+
+        sf::VertexArray finishVerts(sf::PrimitiveType::Triangles);
+        {
+            const sf::Vector3f pos = finishCube.getPosition();
+            const sf::Vector3f size = finishCube.getSize();
+            if (pos.z <= playerTop + 180.f && pos.z + size.z >= playerBottom - 260.f)
+            {
+                if (fullMode)
+                {
+                    drawBoxFootprint(
+                        finishVerts,
+                        finishCube,
+                        sf::Color(255, 212, 82, 225),
+                        sf::Color(255, 246, 180, 240)
+                    );
+                }
+                else
+                {
+                    drawDefaultBlock(finishCube);
+                }
+            }
+        }
+
+        target.draw(floorVerts);
+        target.draw(wallVerts);
+        target.draw(movingVerts);
+        if (fullMode)
+        {
+            target.draw(spikeVerts);
+            target.draw(finishVerts);
+        }
+
+        // Infinite slice ray clipped to radar viewport
+        const float angle = player.getAngle();
+        const sf::Vector2f dir{std::cos(angle), -std::sin(angle)};
+        sf::Vector2f rayA = center - dir * 500.f;
+        sf::Vector2f rayB = center + dir * 500.f;
+        sf::VertexArray playerVerts(sf::PrimitiveType::Triangles);
+        if (clipSegmentToRect(rayA, rayB, innerBounds))
+            appendRadarSegment(playerVerts, rayA, rayB, 1.5f, sf::Color(110, 232, 255, 145));
+
+        // Player 80-unit body segment on slice plane
+        const float bodyLen = std::max(4.f, pSize.x * scale);
+        const sf::Vector2f bodyEnd = center + dir * bodyLen;
+        appendRadarSegment(playerVerts, center, bodyEnd, 3.5f, sf::Color(255, 120, 165));
+        target.draw(playerVerts);
+
+        // Optional rotation sweep circle on radar
+        const float blockedTimer = player.getRotationBlockedTimer();
+        if (GameSettings::showRotationFeedback && (player.isRotating() || blockedTimer > 0.f))
+        {
+            const bool blocked = blockedTimer > 0.f;
+            sf::CircleShape sweep(bodyLen);
+            sweep.setOrigin({bodyLen, bodyLen});
+            sweep.setPosition(center);
+            sweep.setFillColor(blocked ? sf::Color(255, 96, 84, 30) : sf::Color(76, 201, 240, 20));
+            sweep.setOutlineColor(blocked ? sf::Color(255, 112, 92, 220) : sf::Color(110, 232, 255, 165));
+            sweep.setOutlineThickness(1.5f);
+            target.draw(sweep);
+        }
+
+        sf::CircleShape pivot(3.f);
+        pivot.setOrigin({3.f, 3.f});
+        pivot.setPosition(center);
+        pivot.setFillColor(sf::Color::White);
+        target.draw(pivot);
+
+        // Crisp inner radar border
+        sf::VertexArray frameVerts(sf::PrimitiveType::Triangles);
+        const float l = innerBounds.position.x;
+        const float t = innerBounds.position.y;
+        const float w = innerBounds.size.x;
+        const float h = innerBounds.size.y;
+        const sf::Color frameCol(76, 201, 240, 130);
+        appendRadarRect(frameVerts, l, t, w, 1.f, frameCol);
+        appendRadarRect(frameVerts, l, t + h - 1.f, w, 1.f, frameCol);
+        appendRadarRect(frameVerts, l, t, 1.f, h, frameCol);
+        appendRadarRect(frameVerts, l + w - 1.f, t, 1.f, h, frameCol);
+        target.draw(frameVerts);
     }
 
     sf::Vector2f forwardAxis(float angle)
@@ -196,7 +534,10 @@ timerCaption(UITheme::makeText(assets, "TIME", 12, UITheme::accent)),
 timerText(UITheme::makeText(assets, "00:00.00", 26, UITheme::text)),
 anglePanel(UITheme::makePanel({240.f, 24.f}, {204.f, 102.f})),
 angleText(UITheme::makeText(assets, "ANGLE  0.0 deg", 14, UITheme::text)),
-angleIndicator(makeAngleIndicator())
+angleIndicator(makeAngleIndicator()),
+radarCaption(UITheme::makeText(assets, "RADAR", 12, UITheme::accent)),
+radarModeText(UITheme::makeText(assets, "TERRAIN", 11, UITheme::accent)),
+rotationBlockedText(UITheme::makeText(assets, "BLOCKED", 11, UITheme::coral))
 {
     const auto levelFiles = getLevelFiles();
     if (levelIndex < 0 || levelIndex >= static_cast<int>(levelFiles.size()))
@@ -231,7 +572,7 @@ void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
     player.processEvent(event,window);
     if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
     {
-        if (keyPressed->scancode == sf::Keyboard::Scan::R)
+        if (level.allowRestart && keyPressed->scancode == sf::Keyboard::Scan::R)
         {
             deathPending = true;
             shakeOnDeath = false;
@@ -275,14 +616,24 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 
     // Synchronize moving cubes and player physics across sub-steps so rising
     // or sliding platforms carry the player without embedding them.
+    const bool speedUpPlatforms =
+        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
+        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+    const float speedMultiplier = speedUpPlatforms ? platformSpeedUpMultiplier : 1.f;
+    for (const auto& cube:cubes)
+    {
+        if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
+            movingCube->setSpeedMultiplier(speedMultiplier);
+    }
+
     const float physicsDt = std::min(std::max(dt, 0.f), Player::maxFrameTime);
     if (physicsDt > 0.f)
     {
-        player.applyControls(physicsDt, cubes);
+        player.applyControls(physicsDt, cubes, level.allowJump, level.allowRotate);
 
         const int steps = std::max(
             1,
-            static_cast<int>(std::ceil(physicsDt / Player::maxSubStepTime))
+            static_cast<int>(std::ceil((physicsDt * speedMultiplier) / Player::maxSubStepTime))
         );
         const float stepDt = physicsDt / static_cast<float>(steps);
 
@@ -309,7 +660,7 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 
     for (const auto& spike:spikes)
     {
-        if (player.collidesWith(*spike))
+        if (player.hurtboxCollidesWith(*spike))
         {
             deathPending = true;
             shakeOnDeath = true;
@@ -357,14 +708,13 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     const bool playerIsMoving =
         sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A)
         || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E);
+        || (level.allowJump && sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W));
     const bool cameraIsMoving =
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down);
+        level.allowCameraPan
+        && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down));
 
     // Rotation: keep the player's on-screen position unchanged.
     if (std::abs(newAngle - cameraAngle) > 0.0001f)
@@ -488,6 +838,7 @@ void LevelState::update(float dt,sf::RenderWindow& window)
             : levelTime <= level.starTimes[1] ? 2
             : levelTime <= level.starTimes[2] ? 1
             : 0;
+        LevelProgress::markCleared(levelIndex);
         LevelProgress::recordStars(levelIndex, earnedStars);
         LevelProgress::recordTime(levelIndex, levelTime);
         stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
@@ -545,15 +896,33 @@ void LevelState::render(sf::RenderWindow& window)
     UIStyle::drawTextWithShadow(window, timerCaption);
     UIStyle::drawTextWithShadow(window, timerText);
 
-    UIStyle::drawPanel(window, {{240.f, 24.f}, {204.f, 102.f}});
-    const sf::Vector2f dialCenter{342.f, 64.f};
-    drawCompassReticle(window, dialCenter, 28.f);
-    angleIndicator.setPosition(dialCenter);
-    angleIndicator.setRotation(sf::degrees(-playerAngle * 180.f / 3.14159265358979323846f));
-    window.draw(angleIndicator);
-    angleText.setString("ANGLE  " + formatAngle(playerAngle) + " deg");
-    UITheme::centerText(angleText, {342.f, 108.f});
-    UIStyle::drawTextWithShadow(window, angleText);
+    if (GameSettings::showAngleIndicator)
+    {
+        const bool rotBlocked = GameSettings::showRotationFeedback
+            && player.getRotationBlockedTimer() > 0.f;
+        UIStyle::drawPanel(
+            window,
+            {{240.f, 24.f}, {204.f, 102.f}},
+            rotBlocked ? UITheme::coral : UITheme::accent
+        );
+        const sf::Vector2f dialCenter{342.f, 64.f};
+        drawCompassReticle(window, dialCenter, 28.f);
+        angleIndicator.setPosition(dialCenter);
+        angleIndicator.setRotation(sf::degrees(-playerAngle * 180.f / 3.14159265358979323846f));
+        angleIndicator.setFillColor(rotBlocked ? UITheme::coral : UITheme::accentHover);
+        window.draw(angleIndicator);
+        angleText.setString("ANGLE  " + formatAngle(playerAngle) + " deg");
+        UITheme::centerText(angleText, {342.f, 108.f});
+        UIStyle::drawTextWithShadow(window, angleText);
+
+        if (rotBlocked)
+        {
+            UITheme::centerText(rotationBlockedText, {408.f, 40.f});
+            UIStyle::drawTextWithShadow(window, rotationBlockedText);
+        }
+    }
+
+    renderMinimap(window, player, cubes, spikes, *finishCube, radarCaption, radarModeText);
 
     Display::setView(window,Display::virtualCenter);
 

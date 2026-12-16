@@ -1,6 +1,7 @@
 #include "game/LevelRenderer.hpp"
 
 #include "Display.hpp"
+#include "GameSettings.hpp"
 #include "UITheme.hpp"
 
 #include <algorithm>
@@ -1090,13 +1091,14 @@ void LevelRenderer::renderMovingSlice(
 ) const
 {
     const sf::Vector2f center{bounds.left + bounds.width * 0.5f, bounds.top + bounds.height * 0.5f};
-    const float pulse = 0.65f + 0.35f * std::sin(elapsedTime * 4.5f);
+    const bool boosted = movingCube.getSpeedMultiplier() > 1.f;
+    const float pulse = 0.65f + 0.35f * std::sin(elapsedTime * (boosted ? 12.f : 4.5f));
 
     drawGlow(
         target,
         center,
         std::max(bounds.width, bounds.height) * 0.9f + 24.f,
-        sf::Color(76, 201, 240, static_cast<std::uint8_t>(48.f * pulse))
+        sf::Color(76, 201, 240, static_cast<std::uint8_t>((boosted ? 76.f : 48.f) * pulse))
     );
 
     // Pin texture coordinates to the moving cube's own position so texture rides with it
@@ -1417,6 +1419,44 @@ void LevelRenderer::renderPlayer(
     sf::RenderStates states;
     states.transform = transform;
     target.draw(body, states);
+
+    // 4. Rotation pivot & wall-block feedback
+    const float blockedTimer = player.getRotationBlockedTimer();
+    if (GameSettings::showRotationFeedback && (player.isRotating() || blockedTimer > 0.f))
+    {
+        const float blockedRatio = std::clamp(blockedTimer / 0.35f, 0.f, 1.f);
+        const sf::Color cueColor = (blockedRatio > 0.f)
+            ? sf::Color(255, 108, 92, static_cast<std::uint8_t>(170.f + 85.f * blockedRatio))
+            : sf::Color(112, 232, 255, 210);
+
+        sf::VertexArray cue(sf::PrimitiveType::Triangles);
+        // Span bar showing the 80-unit pivot arm length [baseLeft .. baseLeft + pSize.x]
+        const float barY = top - 12.f;
+        appendQuad(cue, baseLeft, barY, pSize.x, 3.f, cueColor);
+        appendQuad(cue, baseLeft - 2.f, barY - 4.f, 4.f, 11.f, sf::Color::White);
+        appendQuad(cue, baseLeft + pSize.x - 2.f, barY - 4.f, 4.f, 11.f, cueColor);
+
+        if (blockedRatio > 0.f)
+        {
+            const float pad = 4.f + (1.f - blockedRatio) * 4.f;
+            appendOutline(
+                cue,
+                SliceBounds{left - pad, top - pad, drawW + pad * 2.f, drawH + pad * 2.f},
+                3.f,
+                cueColor
+            );
+        }
+
+        target.draw(cue);
+
+        sf::CircleShape pivotDot(5.f);
+        pivotDot.setOrigin({5.f, 5.f});
+        pivotDot.setPosition({baseLeft, baseBottom - drawH * 0.5f});
+        pivotDot.setFillColor(sf::Color::White);
+        pivotDot.setOutlineColor(cueColor);
+        pivotDot.setOutlineThickness(2.f);
+        target.draw(pivotDot);
+    }
 }
 
 void LevelRenderer::renderParticles(sf::RenderTarget& target) const

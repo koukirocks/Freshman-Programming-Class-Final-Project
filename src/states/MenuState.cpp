@@ -107,24 +107,36 @@ MenuState::MenuState(AssetManager& assets, std::queue<StateRequest>& stateReques
         }(),
         assets
     );
-    playButton.setPosition({640.f, 430.f});
-    playButton.setSize({290.f, 62.f});
+    playButton.setPosition({640.f, 410.f});
+    playButton.setSize({290.f, 58.f});
     buttons.push_back(playButton);
 
-    sf::Text title = UITheme::makeText(assets, "2-3D PLATFORMER", 50, UITheme::text);
-    UITheme::centerText(title, {640.f, 272.f});
+    Button settingsButton(
+        sf::RectangleShape(),
+        UITheme::secondaryButtonHover,
+        UITheme::secondaryButton,
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 22),
+        assets
+    );
+    settingsButton.setPosition({640.f, 488.f});
+    settingsButton.setSize({290.f, 50.f});
+    settingsButton.setSecondaryStyle();
+    buttons.push_back(settingsButton);
+
+    sf::Text title = UITheme::makeText(assets, "3D Flatformer", 50, UITheme::text);
+    UITheme::centerText(title, {640.f, 258.f});
     texts.push_back(title);
 
     sf::Text subtitle = UITheme::makeText(
         assets,
-        "ROTATE THE SLICE  |  DISCOVER THE PATH",
+        "solve the puzzle and find the path",
         16,
         UITheme::accent
     );
-    UITheme::centerText(subtitle, {640.f, 320.f});
+    UITheme::centerText(subtitle, {640.f, 304.f});
     texts.push_back(subtitle);
 
-    panel = UITheme::makePanel({340.f, 140.f}, {600.f, 366.f});
+    panel = UITheme::makePanel({340.f, 128.f}, {600.f, 434.f});
 }
 
 void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -136,13 +148,20 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
     {
         if (mousePressed->button == sf::Mouse::Button::Left)
         {
-            if (buttons[0].isHovered(Display::mousePosition(window)))
+            const sf::Vector2f mousePosition = Display::mousePosition(window);
+            if (buttons[0].isHovered(mousePosition))
             {
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Push, StateID::LevelSelect)
+                );
+            }
+            else if (buttons[1].isHovered(mousePosition))
+            {
+                stateRequests.push(
+                    StateRequest(StateRequest::Type::Push, StateID::Settings)
                 );
             }
         }
@@ -182,9 +201,9 @@ void MenuState::render(sf::RenderWindow& window)
 
     backdrop.renderParticlesOnly(window, Display::virtualResolution);
 
-    UIStyle::drawPanel(window, {{340.f, 140.f}, {600.f, 366.f}});
-    drawSliceCubeEmblem(window, {640.f, 198.f}, elapsed);
-    UIStyle::drawDivider(window, 640.f, 354.f, 420.f);
+    UIStyle::drawPanel(window, {{340.f, 128.f}, {600.f, 434.f}});
+    drawSliceCubeEmblem(window, {640.f, 186.f}, elapsed);
+    UIStyle::drawDivider(window, 640.f, 338.f, 420.f);
 
     for (auto& button : buttons)
         button.render(window);

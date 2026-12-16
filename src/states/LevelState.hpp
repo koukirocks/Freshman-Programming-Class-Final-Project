@@ -39,6 +39,9 @@ private:
     sf::RectangleShape anglePanel;
     sf::Text angleText;
     sf::ConvexShape angleIndicator;
+    sf::Text radarCaption;
+    sf::Text radarModeText;
+    sf::Text rotationBlockedText;
 
 public:
     LevelState(AssetManager& assets,std::queue<StateRequest>& stateRequests,int levelIndex);

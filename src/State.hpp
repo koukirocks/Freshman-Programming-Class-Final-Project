@@ -10,6 +10,8 @@
 enum class StateID {
     Null,
     Menu,
+    Settings,
+    DifficultySelect,
     LevelSelect,
     Level,
     LevelComplete,

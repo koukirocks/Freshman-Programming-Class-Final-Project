@@ -15,12 +15,15 @@ public:
     sf::Vector3f getMovementDelta() const;
     sf::Vector3f getStartPosition() const;
     sf::Vector3f getTravel() const;
+    void setSpeedMultiplier(float multiplier);
+    float getSpeedMultiplier() const;
 
 private:
     sf::Vector3f startPosition;
     sf::Vector3f previousPosition;
     sf::Vector3f travel;
     float speed;
+    float speedMultiplier;
     float distance;
     float direction;
     float travelLength;

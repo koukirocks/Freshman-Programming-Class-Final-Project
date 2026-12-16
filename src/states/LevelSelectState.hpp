@@ -2,6 +2,7 @@
 
 #include "State.hpp"
 #include "UIStyle.hpp"
+#include "game/Level.hpp"
 #include "objects/Button.hpp"
 
 #include <array>
@@ -25,9 +26,23 @@ private:
     std::vector<sf::Text> stageTags;
     std::vector<sf::Text> stageNumbers;
     std::vector<sf::Text> bestTimes;
+    std::vector<sf::Text> lockedLabels;
+    std::vector<bool> unlockedLevels;
+    std::vector<LevelType> levelTypes;
     sf::Text totalStarsText;
     sf::Sprite totalStarIcon;
     int maxTotalStars = 0;
+
+    float scrollOffset = 0.f;
+    float targetScrollOffset = 0.f;
+    float maxScrollOffset = 0.f;
+    float totalContentHeight = 0.f;
+    bool draggingScrollbar = false;
+    float scrollbarDragGrabOffset = 0.f;
+
+    void setScrollFromThumbTop(float thumbTop);
+    sf::FloatRect getScrollbarTrackBounds() const;
+    sf::FloatRect getScrollbarThumbBounds() const;
 
 public:
     LevelSelectState(AssetManager& assets, std::queue<StateRequest>& stateRequests);

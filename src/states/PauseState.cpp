@@ -10,9 +10,9 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
       text(UITheme::makeText(assets, "PAUSED", 40, UITheme::text)),
       hintText(UITheme::makeText(assets, "PRESS ESC TO RESUME", 14, UITheme::mutedText))
 {
-    UITheme::centerText(text, {640.f, 202.f});
-    UITheme::centerText(hintText, {640.f, 524.f});
-    panel = UITheme::makePanel({420.f, 148.f}, {440.f, 416.f});
+    UITheme::centerText(text, {640.f, 166.f});
+    UITheme::centerText(hintText, {640.f, 558.f});
+    panel = UITheme::makePanel({420.f, 114.f}, {440.f, 492.f});
 
     Button resumeButton(
         sf::RectangleShape(),
@@ -21,10 +21,22 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESUME", 24),
         assets
     );
-    resumeButton.setPosition({640.f, 294.f});
+    resumeButton.setPosition({640.f, 254.f});
     resumeButton.setSize({260.f, 54.f});
     resumeButton.setTextColor(UITheme::buttonText);
     buttons.push_back(resumeButton);
+
+    Button settingsButton(
+        sf::RectangleShape(),
+        UITheme::secondaryButtonHover,
+        UITheme::secondaryButton,
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 20),
+        assets
+    );
+    settingsButton.setPosition({640.f, 328.f});
+    settingsButton.setSize({260.f, 52.f});
+    settingsButton.setSecondaryStyle();
+    buttons.push_back(settingsButton);
 
     Button levelSelectButton(
         sf::RectangleShape(),
@@ -33,7 +45,7 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "LEVEL SELECT", 20),
         assets
     );
-    levelSelectButton.setPosition({640.f, 368.f});
+    levelSelectButton.setPosition({640.f, 402.f});
     levelSelectButton.setSize({260.f, 52.f});
     levelSelectButton.setSecondaryStyle();
     buttons.push_back(levelSelectButton);
@@ -45,7 +57,7 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 20),
         assets
     );
-    mainMenuButton.setPosition({640.f, 442.f});
+    mainMenuButton.setPosition({640.f, 476.f});
     mainMenuButton.setSize({260.f, 52.f});
     mainMenuButton.setSecondaryStyle();
     buttons.push_back(mainMenuButton);
@@ -73,11 +85,15 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         }
         else if (buttons[1].isHovered(mousePosition))
         {
+            stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Settings));
+        }
+        else if (buttons[2].isHovered(mousePosition))
+        {
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
-        else if (buttons[2].isHovered(mousePosition))
+        else if (buttons[3].isHovered(mousePosition))
         {
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
@@ -106,8 +122,8 @@ void PauseState::update(float dt, sf::RenderWindow& window)
 void PauseState::render(sf::RenderWindow& window)
 {
     window.draw(BG);
-    UIStyle::drawPanel(window, {{420.f, 148.f}, {440.f, 416.f}});
-    UIStyle::drawDivider(window, 640.f, 240.f, 300.f);
+    UIStyle::drawPanel(window, {{420.f, 114.f}, {440.f, 492.f}});
+    UIStyle::drawDivider(window, 640.f, 202.f, 300.f);
     UIStyle::drawTextWithShadow(window, text);
     for (auto& button : buttons)
         button.render(window);

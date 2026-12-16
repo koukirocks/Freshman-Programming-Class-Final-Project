@@ -10,6 +10,7 @@ startPosition(_position),
 previousPosition(_position),
 travel(_travel),
 speed(std::max(_speed,0.f)),
+speedMultiplier(1.f),
 distance(0.f),
 direction(1.f),
 travelLength(std::sqrt(
@@ -25,10 +26,11 @@ void MovingCube::processEvent(const std::optional<sf::Event>& event, sf::RenderW
 void MovingCube::update(float dt)
 {
     previousPosition = getPosition();
-    if (travelLength <= 0.f || speed <= 0.f)
+    const float effectiveSpeed = speed * speedMultiplier;
+    if (travelLength <= 0.f || effectiveSpeed <= 0.f)
         return;
 
-    distance += direction * speed * std::max(dt,0.f);
+    distance += direction * effectiveSpeed * std::max(dt,0.f);
     if (distance >= travelLength)
     {
         distance = travelLength;
@@ -57,6 +59,16 @@ sf::Vector3f MovingCube::getStartPosition() const
 sf::Vector3f MovingCube::getTravel() const
 {
     return travel;
+}
+
+void MovingCube::setSpeedMultiplier(float multiplier)
+{
+    speedMultiplier = std::max(multiplier, 0.f);
+}
+
+float MovingCube::getSpeedMultiplier() const
+{
+    return speedMultiplier;
 }
 
 void MovingCube::render(sf::RenderWindow& window) const

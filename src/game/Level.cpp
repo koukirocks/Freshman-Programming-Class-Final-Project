@@ -1,8 +1,11 @@
 #include "game/Level.hpp"
 
+#include "AssetManager.hpp"
+
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -109,7 +112,7 @@ namespace
 std::vector<std::filesystem::path> getLevelFiles()
 {
     std::vector<std::filesystem::path> paths;
-    const std::filesystem::path directory(levelDirectory);
+    const std::filesystem::path directory = AssetManager::resolvePath(levelDirectory);
 
     if (!std::filesystem::exists(directory))
         return paths;
@@ -138,6 +141,7 @@ LevelData loadLevel(const std::filesystem::path& path)
     require(file.is_open(),"Could not open level file: " + path.string());
 
     LevelData level;
+    bool hasType = false;
     bool hasPlayerPosition = false;
     bool hasPlayerSize = false;
     bool hasFinish = false;
@@ -175,10 +179,41 @@ LevelData loadLevel(const std::filesystem::path& path)
             decodeEscapes(instruction.text);
             level.instructions.push_back(std::move(instruction));
         }
+        else if (name == "tutorial" || name == "normal" || name == "hard")
+        {
+            require(!hasType, "Level has multiple type entries: " + path.string());
+            hasType = true;
+            if (name == "tutorial")
+                level.type = LevelType::Tutorial;
+            else if (name == "normal")
+                level.type = LevelType::Normal;
+            else
+                level.type = LevelType::Hard;
+        }
         else if (name == "star_times")
         {
             file >> level.starTimes[0] >> level.starTimes[1] >> level.starTimes[2];
             hasStarTimes = true;
+        }
+        else if (name == "disable_controls")
+        {
+            std::string line;
+            std::getline(file, line);
+            std::istringstream stream(line);
+            std::string control;
+            while (stream >> control)
+            {
+                if (control == "jump")
+                    level.allowJump = false;
+                else if (control == "rotate")
+                    level.allowRotate = false;
+                else if (control == "camera")
+                    level.allowCameraPan = false;
+                else if (control == "restart")
+                    level.allowRestart = false;
+                else
+                    throw std::runtime_error("Unknown control in disable_controls: " + control);
+            }
         }
         else if (name == "cube" || name == "moving_cube"
             || name == "spike" || name == "finish")
@@ -225,4 +260,13 @@ LevelData loadLevel(const std::filesystem::path& path)
         "Level star_times must be in ascending order: " + path.string()
     );
     return level;
+}
+
+std::vector<LevelType> getLevelTypes(const std::vector<std::filesystem::path>& levelFiles)
+{
+    std::vector<LevelType> types;
+    types.reserve(levelFiles.size());
+    for (const auto& path : levelFiles)
+        types.push_back(loadLevel(path).type);
+    return types;
 }

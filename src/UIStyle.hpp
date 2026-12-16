@@ -1,6 +1,5 @@
 #pragma once
 
-#include "AssetManager.hpp"
 #include "UITheme.hpp"
 
 #include <SFML/Graphics.hpp>

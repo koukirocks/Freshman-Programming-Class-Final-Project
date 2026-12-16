@@ -39,6 +39,13 @@
       <div class="panel">
         <h2>Level settings</h2>
         <div class="form-grid">
+          <label class="full-span">Difficulty type
+            <select id="levelTypeSelect">
+              <option value="tutorial">tutorial</option>
+              <option value="normal">normal</option>
+              <option value="hard">hard</option>
+            </select>
+          </label>
           <label>Player X<input data-path="playerPosition.x" type="number"></label>
           <label>Player Y<input data-path="playerPosition.y" type="number"></label>
           <label>Player Z<input data-path="playerPosition.z" type="number"></label>
@@ -50,6 +57,16 @@
         </div>
       </div>
       <div class="panel">
+        <h2>Auto Tester &amp; Rater</h2>
+        <div class="tester-actions">
+          <button id="runTestButton">Test &amp; Rate</button>
+          <button id="clearPathButton">Clear Path</button>
+        </div>
+        <div id="testSummary" class="test-summary muted">Click "Test &amp; Rate" to run the physics solver and rate difficulty.</div>
+        <label class="button wide batch-btn">Batch test .level files<input id="batchTestInput" type="file" accept=".level,.txt" multiple></label>
+        <div id="batchResults" class="batch-results"></div>
+      </div>
+      <div class="panel">
         <h2>Instructions</h2>
         <div id="instructionList" class="instruction-list"></div>
         <button id="addInstructionButton" class="wide">+ Add instruction</button>
@@ -57,6 +74,7 @@
       <p id="status" class="status">Ready. Open a level file to begin.</p>
     </aside>
   </main>
+  <script src="analyzer.js"></script>
   <script src="editor.js"></script>
 </body>
 </html>

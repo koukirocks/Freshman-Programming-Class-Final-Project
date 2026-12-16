@@ -4,7 +4,7 @@
 Game::Game()
     : window(
         sf::VideoMode({1280, 720}),
-        "2-3D Platformer",
+        "3D Flatformer",
         sf::Style::Titlebar | sf::Style::Close | sf::Style::Resize
     ),
     assets(),

@@ -27,3 +27,13 @@ game repository and has no dependencies or build step.
 The editor uses the game's existing player_position, player_size, cube, finish,
 star_times, and instruction syntax. Its axes match the game: X and Y are the
 horizontal ground plane, and Z is vertical.
+
+Auto Level Tester & Difficulty Rater
+====================================
+- Click "Test & Rate" in the right sidebar to run an exact-physics AI solver
+  (matching src/game/Player.cpp) on the current level, draw its 3D route in
+  the viewport, and compute a 0-100 difficulty score (tutorial / normal / hard)
+  broken down by Precision, Aerial/Rotation, Moving Platforms, and Hazards.
+- Click "Batch test .level files" to test and rate multiple .level files at once.
+- You can also run the Python CLI batch tester from the project root:
+    python LevelEditor/level_tester.py

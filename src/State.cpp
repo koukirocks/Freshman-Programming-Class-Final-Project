@@ -1,5 +1,7 @@
 #include "State.hpp"
 #include "states/MenuState.hpp"
+#include "states/SettingsState.hpp"
+#include "states/DifficultySelectState.hpp"
 #include "states/LevelSelectState.hpp"
 #include "states/LevelState.hpp"
 #include "states/LevelCompleteState.hpp"
@@ -77,6 +79,12 @@ std::unique_ptr<State> StateStack::createState(
     {
         case StateID::Menu: {
             return std::make_unique<MenuState>(assets, stateRequests);
+        }
+        case StateID::Settings: {
+            return std::make_unique<SettingsState>(assets, stateRequests);
+        }
+        case StateID::DifficultySelect: {
+            return std::make_unique<DifficultySelectState>(assets, stateRequests);
         }
         case StateID::LevelSelect: {
             return std::make_unique<LevelSelectState>(assets,stateRequests);

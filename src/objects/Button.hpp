@@ -18,6 +18,7 @@ private:
     bool hasCustomHoveredTextColor = false;
     sf::Text text;
     bool hovered = false;
+    bool enabled = true;
 
 public:
     Button(
@@ -29,6 +30,8 @@ public:
 
     bool isHovered(sf::Vector2f mousePosition);
     bool isHovered() const;
+    void setEnabled(bool _enabled);
+    bool isEnabled() const;
     void setPosition(sf::Vector2f position);
     void setSize(sf::Vector2f position);
     void setRadius(float radius);
@@ -37,6 +40,7 @@ public:
     void setTextHoverColor(sf::Color color);
     void setBorderColor(sf::Color color);
     void setSecondaryStyle();
+    void setLockedStyle();
     void update(sf::Vector2f mousePosition);
     void render(sf::RenderWindow& window);
 };

@@ -1,7 +1,5 @@
 #pragma once
 
-#include "AssetManager.hpp"
-
 #include <SFML/Graphics.hpp>
 
 class GameObject

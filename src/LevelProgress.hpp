@@ -1,12 +1,63 @@
 #pragma once
 
+#include "game/Level.hpp"
+
 #include <algorithm>
+#include <cstddef>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace LevelProgress
 {
+    // Set to true to unlock all levels from the start.
+    inline constexpr bool unlockAllLevels = true;
+    inline constexpr int maxUnclearedUnlocked = 3;
+
     inline std::unordered_map<int, int> bestStars;
     inline std::unordered_map<int, float> bestTimes;
+    inline std::unordered_set<int> clearedLevels;
+
+    inline void markCleared(int levelIndex)
+    {
+        clearedLevels.insert(levelIndex);
+    }
+
+    inline bool isCleared(int levelIndex)
+    {
+        return clearedLevels.find(levelIndex) != clearedLevels.end();
+    }
+
+    inline std::vector<bool> getUnlockedLevels(const std::vector<LevelType>& levelTypes)
+    {
+        if (unlockAllLevels)
+            return std::vector<bool>(levelTypes.size(), true);
+
+        std::vector<bool> unlocked(levelTypes.size(), false);
+        int unclearedUnlockedCount = 0;
+
+        for (std::size_t index = 0; index < levelTypes.size(); ++index)
+        {
+            const int levelIndex = static_cast<int>(index);
+            if (isCleared(levelIndex))
+            {
+                unlocked[index] = true;
+                continue;
+            }
+
+            if (unclearedUnlockedCount < maxUnclearedUnlocked)
+            {
+                unlocked[index] = true;
+                if (levelTypes[index] != LevelType::Hard)
+                    ++unclearedUnlockedCount;
+            }
+
+            if (levelTypes[index] == LevelType::Tutorial)
+                break;
+        }
+
+        return unlocked;
+    }
 
     inline void recordStars(int levelIndex, int stars)
     {

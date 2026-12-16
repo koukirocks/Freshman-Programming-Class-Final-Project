@@ -7,6 +7,8 @@ project(MyGame
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Skip checking remote updates for already-populated FetchContent dependencies")
+
 include(FetchContent)
 FetchContent_Declare(SFML
     GIT_REPOSITORY https://github.com/SFML/SFML.git
@@ -24,6 +26,8 @@ add_executable(MyGame
     src/State.cpp
     src/UIStyle.cpp
     src/states/MenuState.cpp
+    src/states/SettingsState.cpp
+    src/states/DifficultySelectState.cpp
     src/states/LevelSelectState.cpp
     src/objects/Button.cpp
     src/game/GameObject.cpp
@@ -51,6 +55,10 @@ target_link_libraries(MyGame PRIVATE
     SFML::Window
     SFML::System
 )
+
+if(MSVC)
+    target_compile_options(MyGame PRIVATE /utf-8)
+endif()
 
 add_custom_command(
     TARGET MyGame POST_BUILD

@@ -162,7 +162,12 @@ void Player::update(float dt,const std::vector<std::unique_ptr<Cube>>& cubes)
         stepPhysics(stepDt,cubes);
 }
 
-void Player::applyControls(float dt,const std::vector<std::unique_ptr<Cube>>& cubes)
+void Player::applyControls(
+    float dt,
+    const std::vector<std::unique_ptr<Cube>>& cubes,
+    bool allowJump,
+    bool allowRotate
+)
 {
     // Opposite keys cancel out instead of D winning.
     forwardSpeed = 0;
@@ -172,15 +177,35 @@ void Player::applyControls(float dt,const std::vector<std::unique_ptr<Cube>>& cu
         forwardSpeed += moveSpeed;
 
     // Rotation is collision-checked; revert if it would put us inside a cube.
-    float newAngle = angle;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q))
-        newAngle += rotationSpeed * dt;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E))
-        newAngle -= rotationSpeed * dt;
-    if (newAngle != angle && !overlapsAny(size,newAngle,position,cubes))
-        angle = newAngle;
+    float turnInput = 0.f;
+    if (allowRotate)
+    {
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q))
+            turnInput += 1.f;
+        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E))
+            turnInput -= 1.f;
+    }
 
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) && isOnGround)
+    rotatingActive = (turnInput != 0.f);
+    rotationDirection = turnInput;
+    rotationBlocked = false;
+    rotationBlockedTimer = std::max(0.f, rotationBlockedTimer - dt);
+
+    if (rotatingActive)
+    {
+        const float newAngle = angle + turnInput * rotationSpeed * dt;
+        if (!overlapsAny(size, newAngle, position, cubes))
+        {
+            angle = newAngle;
+        }
+        else
+        {
+            rotationBlocked = true;
+            rotationBlockedTimer = 0.35f;
+        }
+    }
+
+    if (allowJump && sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) && isOnGround)
     {
         upSpeed = jumpStrength;
         isOnGround = false;
@@ -364,7 +389,44 @@ float Player::getForwardSpeed() const
     return forwardSpeed;
 }
 
+bool Player::isRotating() const
+{
+    return rotatingActive;
+}
+
+bool Player::isRotationBlocked() const
+{
+    return rotationBlocked;
+}
+
+float Player::getRotationDirection() const
+{
+    return rotationDirection;
+}
+
+float Player::getRotationBlockedTimer() const
+{
+    return rotationBlockedTimer;
+}
+
 bool Player::collidesWith(const Cube& cube) const
 {
     return overlaps(size,angle,position,cube,true,true);
+}
+
+bool Player::hurtboxCollidesWith(const Cube& cube) const
+{
+    const float insetX = size.x * hurtboxInsetRatio;
+    const float insetY = size.y * hurtboxInsetRatio;
+    const sf::Vector2f hurtboxSize(size.x - 2.f * insetX, size.y - 2.f * insetY);
+    if (hurtboxSize.x <= 0.f || hurtboxSize.y <= 0.f)
+        return false;
+
+    // Shift along the forward slice ray so the hurtbox stays centered inside the hitbox.
+    const sf::Vector3f hurtboxPosition(
+        position.x + std::cos(angle) * insetX,
+        position.y + std::sin(angle) * insetX,
+        position.z + insetY
+    );
+    return overlaps(hurtboxSize, angle, hurtboxPosition, cube, false, false);
 }

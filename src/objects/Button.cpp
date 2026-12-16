@@ -96,6 +96,11 @@ struct SisHovered
 
 bool Button::isHovered(sf::Vector2f mousePosition)
 {
+    if (!enabled)
+    {
+        hovered = false;
+        return false;
+    }
     hovered = std::visit(SisHovered{mousePosition}, shape);
     return hovered;
 }
@@ -103,6 +108,22 @@ bool Button::isHovered(sf::Vector2f mousePosition)
 bool Button::isHovered() const
 {
     return hovered;
+}
+
+void Button::setEnabled(bool _enabled)
+{
+    enabled = _enabled;
+    if (!enabled)
+    {
+        hovered = false;
+        setButtonColor(normalColor);
+        text.setFillColor(normalTextColor);
+    }
+}
+
+bool Button::isEnabled() const
+{
+    return enabled;
 }
 
 void Button::setPosition(sf::Vector2f position)
@@ -229,6 +250,7 @@ void Button::setBorderColor(sf::Color color)
 
 void Button::setSecondaryStyle()
 {
+    enabled = true;
     normalColor = UITheme::secondaryButton;
     hoveredColor = UITheme::secondaryButtonHover;
     borderColor = UITheme::accent;
@@ -237,8 +259,26 @@ void Button::setSecondaryStyle()
     setTextHoverColor(UITheme::accentHover);
 }
 
+void Button::setLockedStyle()
+{
+    normalColor = sf::Color(13, 24, 42);
+    hoveredColor = normalColor;
+    borderColor = sf::Color(56, 78, 112);
+    setButtonColor(normalColor);
+    setTextColor(sf::Color(92, 114, 148));
+    setTextHoverColor(sf::Color(92, 114, 148));
+    setEnabled(false);
+}
+
 void Button::update(sf::Vector2f mousePosition)
 {
+    if (!enabled)
+    {
+        hovered = false;
+        setButtonColor(normalColor);
+        text.setFillColor(normalTextColor);
+        return;
+    }
     if (isHovered(mousePosition))
     {
         setButtonColor(hoveredColor);
@@ -256,7 +296,8 @@ void Button::render(sf::RenderWindow& window)
     if (const auto* rect = std::get_if<sf::RectangleShape>(&shape))
     {
         const sf::FloatRect b = rect->getGlobalBounds();
-        const float lift = hovered ? -2.f : 0.f;
+        const bool activeHover = enabled && hovered;
+        const float lift = activeHover ? -2.f : 0.f;
         const float x = b.position.x;
         const float y = b.position.y + lift;
         const float w = b.size.x;
@@ -265,23 +306,28 @@ void Button::render(sf::RenderWindow& window)
         sf::VertexArray verts(sf::PrimitiveType::Triangles);
 
         // Drop shadow underneath
-        appendSolidQuad(verts, x + 2.f, b.position.y + 4.f, w, h, sf::Color(4, 8, 18, 185));
+        appendSolidQuad(verts, x + 2.f, b.position.y + 4.f, w, h, sf::Color(4, 8, 18, enabled ? 185 : 130));
 
         // Hover outer halo
-        if (hovered)
+        if (activeHover)
         {
             const sf::Color glow(borderColor.r, borderColor.g, borderColor.b, 55);
             appendSolidQuad(verts, x - 3.f, y - 3.f, w + 6.f, h + 6.f, glow);
         }
 
         // Main gradient body
-        const sf::Color topFill = adjustBrightness(currentFillColor, hovered ? 26 : 16);
-        const sf::Color botFill = adjustBrightness(currentFillColor, -22);
+        const sf::Color topFill = enabled
+            ? adjustBrightness(currentFillColor, activeHover ? 26 : 16)
+            : adjustBrightness(currentFillColor, 4);
+        const sf::Color botFill = adjustBrightness(currentFillColor, enabled ? -22 : -8);
         appendGradientQuad(verts, x, y, w, h, topFill, botFill);
 
         // Top specular rim & bottom shadow lip
-        appendSolidQuad(verts, x + 2.f, y + 2.f, w - 4.f, 3.f, adjustBrightness(currentFillColor, 58));
-        appendSolidQuad(verts, x + 2.f, y + h - 5.f, w - 4.f, 3.f, adjustBrightness(currentFillColor, -42));
+        if (enabled)
+        {
+            appendSolidQuad(verts, x + 2.f, y + 2.f, w - 4.f, 3.f, adjustBrightness(currentFillColor, 58));
+            appendSolidQuad(verts, x + 2.f, y + h - 5.f, w - 4.f, 3.f, adjustBrightness(currentFillColor, -42));
+        }
 
         // 2px crisp dark outer border
         const sf::Color darkBorder(6, 11, 22);
@@ -291,16 +337,16 @@ void Button::render(sf::RenderWindow& window)
         appendSolidQuad(verts, x + w - 2.f, y + 2.f, 2.f, h - 4.f, darkBorder);
 
         // Inner accent outline on hover (or subtle border for dark secondary buttons)
-        const sf::Color rim = hovered
+        const sf::Color rim = activeHover
             ? sf::Color(215, 250, 255, 220)
-            : sf::Color(borderColor.r, borderColor.g, borderColor.b, 140);
+            : sf::Color(borderColor.r, borderColor.g, borderColor.b, enabled ? 140 : 90);
         appendSolidQuad(verts, x + 2.f, y + 2.f, w - 4.f, 1.5f, rim);
         appendSolidQuad(verts, x + 2.f, y + h - 3.5f, w - 4.f, 1.5f, rim);
         appendSolidQuad(verts, x + 2.f, y + 3.5f, 1.5f, h - 7.f, rim);
         appendSolidQuad(verts, x + w - 3.5f, y + 3.5f, 1.5f, h - 7.f, rim);
 
         // Side diamond pips when hovered
-        if (hovered && w >= 48.f)
+        if (activeHover && w >= 48.f)
         {
             const float cy = y + h * 0.5f;
             const sf::Color pip(245, 252, 255, 235);

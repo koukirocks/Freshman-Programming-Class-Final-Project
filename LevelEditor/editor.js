@@ -3,6 +3,8 @@ const ctx = canvas.getContext("2d");
 const PLAYER_HEIGHT = 20;
 const state = {
   level: {
+    type: "normal",
+    disabledControls: [],
     playerPosition: { x: -350, y: 50, z: 200 }, playerSize: { x: 80, y: 80 },
     cubes: [{ position: { x: -700, y: 0, z: 0 }, size: { x: 1100, y: 600, z: 200 } }],
     spikes: [], movingCubes: [],
@@ -12,7 +14,8 @@ const state = {
   fileName: "level-editor.level",
   playerView: {},        // editor-only view flags for the player start (it has no object of its own)
   playMotion: true,      // preview moving platforms as they will move in the game
-  animTime: 0            // seconds since the level "started" (drives moving platforms)
+  animTime: 0,           // seconds since the level "started" (drives moving platforms)
+  aiPath: null           // solved AI trace segments from LevelAnalyzer
 };
 const NOUN = { cube: "platform", movingCube: "moving platform", spike: "spike", finish: "finish", player: "player start" };
 // [top, side] base colours per object type
@@ -305,6 +308,37 @@ function draw() {
     ctx.strokeText(text, p.x, p.y - 10); ctx.fillStyle = "#fff"; ctx.fillText(text, p.x, p.y - 10);
     ctx.textAlign = "start";
   }
+  drawAiPath();
+}
+function drawAiPath() {
+  if (!state.aiPath || !state.aiPath.length) return;
+  const segColor = kind => {
+    if (kind === "neo" || kind === "air_rotate_jump") return "#ff608a";
+    if (kind === "jump" || kind === "ride_jump") return "#ffd452";
+    return "#4cc9f0";
+  };
+  ctx.save();
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const seg of state.aiPath) {
+    if (!seg.points || seg.points.length < 2) continue;
+    ctx.strokeStyle = segColor(seg.kind);
+    ctx.beginPath();
+    seg.points.forEach((pt, idx) => {
+      const p = project(pt[0], pt[1], pt[2] + 8);
+      if (idx === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+    const endPt = seg.points[seg.points.length - 1];
+    const pe = project(endPt[0], endPt[1], endPt[2] + 8);
+    ctx.fillStyle = segColor(seg.kind);
+    ctx.beginPath();
+    ctx.arc(pe.x, pe.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 // Picking reads the same id buffer that was rendered, so it always matches what is on screen.
 function pickAt(cx, cy) {
@@ -390,7 +424,7 @@ function renderFields() {
     state.selected.type === "finish" ? "Finish" : "Player start";
   holder.innerHTML = `<div class="transform"><span class="transform-title">Position</span>${field("X", "position.x", box.position.x)}${field("Y", "position.y", box.position.y)}${field("Z", "position.z", box.position.z)}</div>`;
   if (state.selected.type === "player") holder.innerHTML += `<div class="transform"><span class="transform-title">Size</span>${field("Width", "size.x", box.size.x)}${field("Height", "size.y", box.size.y)}</div>`;
-  else holder.innerHTML += `<div class="transform"><span class="transform-title">Size</span>${field("Width", "size.x", box.size.x, 1)}${field("Height", "size.y", box.size.y, 1)}${field("Depth", "size.z", box.size.z, 1)}</div>`;
+  else holder.innerHTML += `<div class="transform"><span class="transform-title">Size</span>${field("Width", "size.x", box.size.x, 1)}${field("Depth", "size.y", box.size.y, 1)}${field("Height", "size.z", box.size.z, 1)}</div>`;
   if (state.selected.type === "movingCube") {
     holder.innerHTML += `<div class="transform"><span class="transform-title">Travel</span>${field("X", "travel.x", box.travel.x)}${field("Y", "travel.y", box.travel.y)}${field("Z", "travel.z", box.travel.z)}${field("Speed", "speed", box.speed, 0)}</div>`;
   }
@@ -477,7 +511,12 @@ function renderInstructions() {
   });
 }
 document.querySelectorAll("[data-path]").forEach(input => input.onchange = () => { setPath(state.level, input.dataset.path, num(input.value)); refresh() });
-function syncSettings() { document.querySelectorAll("[data-path]").forEach(i => { const [a, b] = i.dataset.path.split("."); i.value = state.level[a][b] }); }
+const levelTypeSelect = document.querySelector("#levelTypeSelect");
+levelTypeSelect.onchange = () => { state.level.type = levelTypeSelect.value; };
+function syncSettings() {
+  document.querySelectorAll("[data-path]").forEach(i => { const [a, b] = i.dataset.path.split("."); i.value = state.level[a][b] });
+  levelTypeSelect.value = state.level.type || "normal";
+}
 document.querySelector("#addCubeButton").onclick = () => { state.level.cubes.push({ position: { x: 0, y: 0, z: 0 }, size: { x: 400, y: 200, z: 200 } }); state.selected = { type: "cube", index: state.level.cubes.length - 1 }; refresh() };
 document.querySelector("#addMovingCubeButton").onclick = () => { state.level.movingCubes.push({ position: { x: 0, y: 0, z: 0 }, size: { x: 400, y: 200, z: 200 }, travel: { x: 0, y: 0, z: 0 }, speed: 100 }); state.selected = { type: "movingCube", index: state.level.movingCubes.length - 1 }; refresh() };
 document.querySelector("#addSpikeButton").onclick = () => { state.level.spikes.push({ position: { x: 0, y: 0, z: 0 }, size: { x: 100, y: 100, z: 100 } }); state.selected = { type: "spike", index: state.level.spikes.length - 1 }; refresh() };
@@ -522,13 +561,15 @@ canvas.onwheel = e => { e.preventDefault(); state.zoom = Math.max(.08, Math.min(
 /* ----------------------------------------------------------- file I/O */
 
 function parseLevel(text) {
-  const l = { playerPosition: { x: 0, y: 0, z: 0 }, playerSize: { x: 80, y: 80 }, cubes: [], movingCubes: [], spikes: [], finish: { position: { x: 0, y: 0, z: 0 }, size: { x: 300, y: 300, z: 300 } }, instructions: [], starTimes: [15, 30, 60] };
+  const l = { type: "normal", disabledControls: [], playerPosition: { x: 0, y: 0, z: 0 }, playerSize: { x: 80, y: 80 }, cubes: [], movingCubes: [], spikes: [], finish: { position: { x: 0, y: 0, z: 0 }, size: { x: 300, y: 300, z: 300 } }, instructions: [], starTimes: [15, 30, 60] };
   const tokens = text.split(/\r?\n/).filter(line => line.trim() && !line.trim().startsWith("#"));
-  const re = /^(\w+)\s+(.*)$/;
+  const re = /^(\w+)(?:\s+(.*))?$/;
   const nums = s => s.trim().split(/\s+/).map(num);
   for (const line of tokens) {
-    const m = line.match(re); if (!m) continue; const n = m[1], v = m[2];
-    if (n === "player_position") { const [x = 0, y = 0, z = 0] = nums(v); l.playerPosition = { x, y, z } }
+    const m = line.match(re); if (!m) continue; const n = m[1], v = m[2] || "";
+    if (n === "tutorial" || n === "normal" || n === "hard") l.type = n;
+    else if (n === "disable_controls") l.disabledControls = v.trim().split(/\s+/).filter(Boolean);
+    else if (n === "player_position") { const [x = 0, y = 0, z = 0] = nums(v); l.playerPosition = { x, y, z } }
     else if (n === "player_size") { const [x = 80, y = 80] = nums(v); l.playerSize = { x, y } }
     else if (n === "star_times") l.starTimes = nums(v);
     else if (n === "cube" || n === "finish") { const [px = 0, py = 0, pz = 0, sx = 0, sy = 0, sz = 0] = nums(v), b = { position: { x: px, y: py, z: pz }, size: { x: sx, y: sy, z: sz } }; n === "cube" ? l.cubes.push(b) : l.finish = b }
@@ -541,7 +582,8 @@ function parseLevel(text) {
   } return l;
 }
 function serializeLevel(l) {
-  const lines = ["# Created with Freshman Level Editor", `player_position ${l.playerPosition.x} ${l.playerPosition.y} ${l.playerPosition.z}`, `player_size ${l.playerSize.x} ${l.playerSize.y}`, `star_times ${l.starTimes.join(" ")}`];
+  const lines = ["# Created with Freshman Level Editor", l.type || "normal", `player_position ${l.playerPosition.x} ${l.playerPosition.y} ${l.playerPosition.z}`, `player_size ${l.playerSize.x} ${l.playerSize.y}`, `star_times ${l.starTimes.join(" ")}`];
+  if (l.disabledControls && l.disabledControls.length) lines.push(`disable_controls ${l.disabledControls.join(" ")}`);
   l.instructions.forEach(i => {
     lines.push(`instruction ${escapeText(i.text)} ${i.textPosition.x} ${i.textPosition.y} ${i.textSize} ${escapeText(i.buttonText)} ${i.buttonPosition.x} ${i.buttonPosition.y} ${i.buttonSize.x} ${i.buttonSize.y}`);
   });
@@ -557,7 +599,71 @@ function validateLevel(l) {
   }
   return "";
 }
-document.querySelector("#fileInput").onchange = e => { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { state.level = parseLevel(reader.result); state.playerView = {}; state.animTime = 0; state.fileName = file.name; state.selected = state.level.cubes.length ? { type: "cube", index: 0 } : state.level.movingCubes.length ? { type: "movingCube", index: 0 } : state.level.spikes.length ? { type: "spike", index: 0 } : { type: "finish", index: 0 }; document.querySelector("#status").textContent = `Loaded ${file.name}`; refresh() }; reader.readAsText(file) };
+function renderTestSummary(analysis) {
+  const { result, rating } = analysis;
+  const el = document.querySelector("#testSummary");
+  const statusCls = !result.solvable ? "timeout" : (result.exactVerified ? "solvable" : "nearwin");
+  const statusTxt = !result.solvable ? "UNSOLVED / TIMEOUT" : (result.exactVerified ? "SOLVABLE" : "NEAR-WIN");
+  const timeTxt = result.solvable ? `${result.time.toFixed(2)}s clear` : `${Math.round(result.elapsedMs)}ms (${result.explored} nodes)`;
+  const bd = rating.breakdown;
+  const st = rating.stats;
+  const bar = (label, val, max) => `
+    <div class="bar-row">
+      <span>${label}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round((val / max) * 100)}%"></div></div>
+      <span>${val}/${max}</span>
+    </div>`;
+  el.className = "test-summary";
+  el.innerHTML = `
+    <div class="badge-row">
+      <span class="badge ${statusCls}">${statusTxt}</span>
+      <span class="badge ${rating.tier}">${rating.tier.toUpperCase()} (${rating.score}/100)</span>
+      <span>${timeTxt}</span>
+    </div>
+    ${bar("Precision", bd.precision, 32)}
+    ${bar("Aerial/Rot", bd.aerial, 32)}
+    ${bar("Moving", bd.moving, 18)}
+    ${bar("Hazards", bd.hazards, 18)}
+    <div class="muted">rot ${st.rotations} · jmp ${st.jumps} · neo ${st.neos} · mov ${st.movingCubes} · minW ${st.minPlatformWidth} · minSpk ${st.minSpikeClearance >= 900 ? "--" : st.minSpikeClearance}</div>
+    <div class="muted">Path colors: cyan=walk/ride, gold=jump, pink=neo/air-rot</div>`;
+}
+document.querySelector("#runTestButton").onclick = () => {
+  if (!window.LevelAnalyzer) return;
+  const analysis = window.LevelAnalyzer.analyze(state.level, 3000);
+  state.aiPath = analysis.result.solvable ? analysis.result.trace : null;
+  renderTestSummary(analysis);
+  document.querySelector("#status").textContent = analysis.result.solvable
+    ? `Solved in ${analysis.result.time.toFixed(2)}s — Rated ${analysis.rating.tier.toUpperCase()} (${analysis.rating.score}/100)`
+    : `Timed out after ${analysis.result.explored} explored nodes`;
+  draw();
+};
+document.querySelector("#clearPathButton").onclick = () => {
+  state.aiPath = null;
+  draw();
+};
+document.querySelector("#batchTestInput").onchange = async e => {
+  const files = Array.from(e.target.files || []).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const box = document.querySelector("#batchResults");
+  box.innerHTML = "";
+  if (!files.length || !window.LevelAnalyzer) return;
+  for (const file of files) {
+    const text = await file.text();
+    const parsed = parseLevel(text);
+    const analysis = window.LevelAnalyzer.analyze(parsed, 2200);
+    const { result, rating } = analysis;
+    const statusCls = !result.solvable ? "timeout" : (result.exactVerified ? "solvable" : "nearwin");
+    const statusTxt = !result.solvable ? "TIMEOUT" : `${result.time.toFixed(2)}s`;
+    const row = document.createElement("div");
+    row.className = "batch-item";
+    row.innerHTML = `
+      <span>${escapeHtml(file.name)} <span class="muted">(${escapeHtml(parsed.type)})</span></span>
+      <span class="badge ${statusCls}">${statusTxt}</span>
+      <span class="badge ${rating.tier}">${rating.tier} ${rating.score}</span>`;
+    box.appendChild(row);
+  }
+  e.target.value = "";
+};
+document.querySelector("#fileInput").onchange = e => { const file = e.target.files[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { state.level = parseLevel(reader.result); state.playerView = {}; state.animTime = 0; state.aiPath = null; state.fileName = file.name; state.selected = state.level.cubes.length ? { type: "cube", index: 0 } : state.level.movingCubes.length ? { type: "movingCube", index: 0 } : state.level.spikes.length ? { type: "spike", index: 0 } : { type: "finish", index: 0 }; document.querySelector("#status").textContent = `Loaded ${file.name}`; document.querySelector("#testSummary").textContent = "Click \"Test & Rate\" to run the physics solver and rate difficulty."; refresh() }; reader.readAsText(file) };
 document.querySelector("#saveButton").onclick = () => {
   const error = validateLevel(state.level);
   if (error) { document.querySelector("#status").textContent = error; return; }
@@ -565,4 +671,4 @@ document.querySelector("#saveButton").onclick = () => {
   a.href = URL.createObjectURL(blob); a.download = state.fileName; a.click(); URL.revokeObjectURL(a.href);
   document.querySelector("#status").textContent = `Downloaded ${state.fileName}`;
 };
-updateMotionButton(); resize(); refresh(); requestAnimationFrame(tick);
+updateMotionButton(); resize(); refresh(); requestAnimationFrame(tick);
