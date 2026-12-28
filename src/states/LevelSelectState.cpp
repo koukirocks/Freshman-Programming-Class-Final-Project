@@ -258,6 +258,8 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
         filledStars.push_back(std::move(filledRow));
         emptyStars.push_back(std::move(emptyRow));
     }
+
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
 }
 
 sf::FloatRect LevelSelectState::getScrollbarTrackBounds() const
@@ -315,6 +317,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
         const sf::Vector2f mousePosition = Display::mousePosition(window);
         if (navigationButtons[0].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
             return;
@@ -352,6 +355,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
             {
                 if (unlockedLevels[index] && buttons[index].isHovered(scrolledMouse))
                 {
+                    assets.playSound("assets/sounds/ui_click.wav", 85.f);
                     stateRequests.push(
                         StateRequest(StateRequest::Type::Pop, StateID::Null, static_cast<int>(index))
                     );
@@ -390,6 +394,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
     {
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
         }
@@ -428,6 +433,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
 
 void LevelSelectState::update(float dt, sf::RenderWindow& window)
 {
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
     backdrop.update(dt);
 
     if (maxScrollOffset > 0.f)

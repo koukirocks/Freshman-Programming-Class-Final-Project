@@ -186,6 +186,177 @@ namespace
         return true;
     }
 
+    constexpr float restartCloseDuration = 0.18f;
+    constexpr float restartHoldDuration = 0.04f;
+    constexpr float deathImpactDelay = 0.42f;
+    constexpr float deathCloseDuration = 0.24f;
+    constexpr float deathHoldDuration = 0.08f;
+    constexpr float entryOpenDuration = 0.28f;
+
+    int lastInstructedLevelIndex = -1;
+
+    float easeInOutCubic(float t)
+    {
+        t = std::clamp(t, 0.f, 1.f);
+        return t < 0.5f
+            ? 4.f * t * t * t
+            : 1.f - std::pow(-2.f * t + 2.f, 3.f) * 0.5f;
+    }
+
+    float easeOutCubic(float t)
+    {
+        t = std::clamp(t, 0.f, 1.f);
+        const float inv = 1.f - t;
+        return 1.f - inv * inv * inv;
+    }
+
+    void drawShutterTransition(
+        sf::RenderTarget& target,
+        float progress,
+        sf::Color edgeColor
+    )
+    {
+        progress = std::clamp(progress, 0.f, 1.f);
+        if (progress <= 0.001f)
+            return;
+
+        const float W = Display::virtualResolution.x;
+        const float H = Display::virtualResolution.y;
+        const sf::Color bladeColor(5, 11, 24);
+
+        if (progress >= 0.999f)
+        {
+            sf::RectangleShape full(Display::virtualResolution);
+            full.setFillColor(bladeColor);
+            target.draw(full);
+            // Subtle center energy seam
+            const float slant = 140.f;
+            sf::VertexArray line(sf::PrimitiveType::Triangles);
+            const sf::Vector2f top{W * 0.5f + slant, 0.f};
+            const sf::Vector2f bot{W * 0.5f - slant, H};
+            const sf::Vector2f n{2.f, 0.f};
+            const sf::Color glowCol(edgeColor.r, edgeColor.g, edgeColor.b, 150);
+            line.append(sf::Vertex{top - n, glowCol, {}});
+            line.append(sf::Vertex{top + n, glowCol, {}});
+            line.append(sf::Vertex{bot + n, glowCol, {}});
+            line.append(sf::Vertex{top - n, glowCol, {}});
+            line.append(sf::Vertex{bot + n, glowCol, {}});
+            line.append(sf::Vertex{bot - n, glowCol, {}});
+            target.draw(line);
+            return;
+        }
+
+        const float slant = 140.f;
+        const float off = (1.f - progress) * (W * 0.5f + slant + 24.f);
+        const float farPad = 260.f;
+
+        const sf::Vector2f leftTop{W * 0.5f + slant - off, 0.f};
+        const sf::Vector2f leftBot{W * 0.5f - slant - off, H};
+        const sf::Vector2f rightTop{W * 0.5f + slant + off, 0.f};
+        const sf::Vector2f rightBot{W * 0.5f - slant + off, H};
+
+        sf::VertexArray verts(sf::PrimitiveType::Triangles);
+        const auto addQuad = [&](sf::Vector2f a, sf::Vector2f b, sf::Vector2f c, sf::Vector2f d, sf::Color col)
+        {
+            verts.append(sf::Vertex{a, col, {}});
+            verts.append(sf::Vertex{b, col, {}});
+            verts.append(sf::Vertex{c, col, {}});
+            verts.append(sf::Vertex{a, col, {}});
+            verts.append(sf::Vertex{c, col, {}});
+            verts.append(sf::Vertex{d, col, {}});
+        };
+
+        // Solid dark navy shutter blades
+        addQuad({-farPad, 0.f}, leftTop, leftBot, {-farPad, H}, bladeColor);
+        addQuad(rightTop, {W + farPad, 0.f}, {W + farPad, H}, rightBot, bladeColor);
+
+        // Glowing leading edge strips
+        const sf::Color outerGlow(edgeColor.r, edgeColor.g, edgeColor.b, 85);
+        const sf::Color coreGlow(edgeColor.r, edgeColor.g, edgeColor.b, 235);
+        addQuad(leftTop - sf::Vector2f{16.f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{16.f, 0.f}, outerGlow);
+        addQuad(leftTop - sf::Vector2f{3.f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{3.f, 0.f}, coreGlow);
+        addQuad(rightTop, rightTop + sf::Vector2f{16.f, 0.f}, rightBot + sf::Vector2f{16.f, 0.f}, rightBot, outerGlow);
+        addQuad(rightTop, rightTop + sf::Vector2f{3.f, 0.f}, rightBot + sf::Vector2f{3.f, 0.f}, rightBot, coreGlow);
+
+        target.draw(verts);
+    }
+
+    std::vector<sf::Vector2f> clipPolygonToRect(
+        const std::vector<sf::Vector2f>& input,
+        const sf::FloatRect& rect
+    )
+    {
+        const float minX = rect.position.x;
+        const float maxX = rect.position.x + rect.size.x;
+        const float minY = rect.position.y;
+        const float maxY = rect.position.y + rect.size.y;
+
+        auto clipEdge = [](
+            const std::vector<sf::Vector2f>& poly,
+            auto inside,
+            auto intersect
+        ) -> std::vector<sf::Vector2f>
+        {
+            std::vector<sf::Vector2f> out;
+            if (poly.empty())
+                return out;
+            sf::Vector2f prev = poly.back();
+            bool prevInside = inside(prev);
+            for (const sf::Vector2f& curr : poly)
+            {
+                const bool currInside = inside(curr);
+                if (currInside)
+                {
+                    if (!prevInside)
+                        out.push_back(intersect(prev, curr));
+                    out.push_back(curr);
+                }
+                else if (prevInside)
+                {
+                    out.push_back(intersect(prev, curr));
+                }
+                prev = curr;
+                prevInside = currInside;
+            }
+            return out;
+        };
+
+        std::vector<sf::Vector2f> poly = input;
+        poly = clipEdge(
+            poly,
+            [&](sf::Vector2f p) { return p.x >= minX; },
+            [&](sf::Vector2f a, sf::Vector2f b) {
+                const float t = (minX - a.x) / (b.x - a.x);
+                return sf::Vector2f{minX, a.y + (b.y - a.y) * t};
+            }
+        );
+        poly = clipEdge(
+            poly,
+            [&](sf::Vector2f p) { return p.x <= maxX; },
+            [&](sf::Vector2f a, sf::Vector2f b) {
+                const float t = (maxX - a.x) / (b.x - a.x);
+                return sf::Vector2f{maxX, a.y + (b.y - a.y) * t};
+            }
+        );
+        poly = clipEdge(
+            poly,
+            [&](sf::Vector2f p) { return p.y >= minY; },
+            [&](sf::Vector2f a, sf::Vector2f b) {
+                const float t = (minY - a.y) / (b.y - a.y);
+                return sf::Vector2f{a.x + (b.x - a.x) * t, minY};
+            }
+        );
+        poly = clipEdge(
+            poly,
+            [&](sf::Vector2f p) { return p.y <= maxY; },
+            [&](sf::Vector2f a, sf::Vector2f b) {
+                const float t = (maxY - a.y) / (b.y - a.y);
+                return sf::Vector2f{a.x + (b.x - a.x) * t, maxY};
+            }
+        );
+        return poly;
+    }
+
     void renderMinimap(
         sf::RenderTarget& target,
         const Player& player,
@@ -227,7 +398,7 @@ namespace
             innerBounds.size.y,
             sf::Color(6, 13, 26, 235)
         );
-        // Subtle crosshair grid
+        // Subtle crosshair grid aligned to the player's horizontal slice plane
         appendRadarRect(bgVerts, center.x - 0.5f, innerBounds.position.y, 1.f, innerBounds.size.y, sf::Color(76, 201, 240, 28));
         appendRadarRect(bgVerts, innerBounds.position.x, center.y - 0.5f, innerBounds.size.x, 1.f, sf::Color(76, 201, 240, 28));
         target.draw(bgVerts);
@@ -239,40 +410,55 @@ namespace
         const float playerBottom = pPos.z;
         const float playerTop = pPos.z + pSize.y;
 
+        // Heading-up rotation: player forward always points straight RIGHT (+X)
+        // on the radar, matching the 2D slice view left/right directly.
+        const float angle = player.getAngle();
+        const float cosA = std::cos(angle);
+        const float sinA = std::sin(angle);
         const auto toRadar = [&](float wx, float wy) -> sf::Vector2f {
+            const float dx = wx - pPos.x;
+            const float dy = wy - pPos.y;
+            const float u = dx * cosA + dy * sinA;
+            const float v = -dx * sinA + dy * cosA;
             return {
-                center.x + (wx - pPos.x) * scale,
-                center.y - (wy - pPos.y) * scale
+                center.x + u * scale,
+                center.y - v * scale
             };
         };
 
-        const auto drawBoxFootprint = [&](sf::VertexArray& verts, const Cube& cube, sf::Color fill, sf::Color border) {
+        const auto drawBoxFootprint = [&](sf::VertexArray& verts, sf::VertexArray& borderVerts, const Cube& cube, sf::Color fill, sf::Color border) {
             const sf::Vector3f pos = cube.getPosition();
             const sf::Vector3f size = cube.getSize();
-            const sf::Vector2f topLeft = toRadar(pos.x, pos.y + size.y);
-            const sf::Vector2f bottomRight = toRadar(pos.x + size.x, pos.y);
-
-            const float left = std::max(topLeft.x, innerBounds.position.x);
-            const float right = std::min(bottomRight.x, innerBounds.position.x + innerBounds.size.x);
-            const float top = std::max(topLeft.y, innerBounds.position.y);
-            const float bottom = std::min(bottomRight.y, innerBounds.position.y + innerBounds.size.y);
-            if (right <= left || bottom <= top)
+            const std::vector<sf::Vector2f> quad = {
+                toRadar(pos.x, pos.y),
+                toRadar(pos.x + size.x, pos.y),
+                toRadar(pos.x + size.x, pos.y + size.y),
+                toRadar(pos.x, pos.y + size.y)
+            };
+            const std::vector<sf::Vector2f> clipped = clipPolygonToRect(quad, innerBounds);
+            if (clipped.size() < 3)
                 return;
 
-            appendRadarRect(verts, left, top, right - left, bottom - top, fill);
-            const float b = 1.f;
-            if (right - left > 2.f && bottom - top > 2.f)
+            for (std::size_t i = 1; i + 1 < clipped.size(); ++i)
             {
-                appendRadarRect(verts, left, top, right - left, b, border);
-                appendRadarRect(verts, left, bottom - b, right - left, b, border);
-                appendRadarRect(verts, left, top, b, bottom - top, border);
-                appendRadarRect(verts, right - b, top, b, bottom - top, border);
+                verts.append(sf::Vertex{clipped[0], fill, {}});
+                verts.append(sf::Vertex{clipped[i], fill, {}});
+                verts.append(sf::Vertex{clipped[i + 1], fill, {}});
+            }
+            for (std::size_t i = 0; i < clipped.size(); ++i)
+            {
+                const sf::Vector2f a = clipped[i];
+                const sf::Vector2f b = clipped[(i + 1) % clipped.size()];
+                appendRadarSegment(borderVerts, a, b, 1.f, border);
             }
         };
 
         sf::VertexArray floorVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray floorBorders(sf::PrimitiveType::Triangles);
         sf::VertexArray wallVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray wallBorders(sf::PrimitiveType::Triangles);
         sf::VertexArray movingVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray movingBorders(sf::PrimitiveType::Triangles);
 
         const auto drawDefaultBlock = [&](const Cube& cube) {
             const float cubeTop = cube.getPosition().z + cube.getSize().z;
@@ -280,6 +466,7 @@ namespace
             {
                 drawBoxFootprint(
                     floorVerts,
+                    floorBorders,
                     cube,
                     sf::Color(42, 78, 120, 195),
                     sf::Color(92, 152, 208, 150)
@@ -289,6 +476,7 @@ namespace
             {
                 drawBoxFootprint(
                     wallVerts,
+                    wallBorders,
                     cube,
                     sf::Color(96, 178, 240, 215),
                     sf::Color(200, 240, 255, 225)
@@ -320,6 +508,7 @@ namespace
 
                 drawBoxFootprint(
                     movingVerts,
+                    movingBorders,
                     *cube,
                     sf::Color(68, 206, 242, 185),
                     sf::Color(196, 248, 255, 220)
@@ -332,6 +521,7 @@ namespace
         }
 
         sf::VertexArray spikeVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray spikeBorders(sf::PrimitiveType::Triangles);
         for (const auto& spike : spikes)
         {
             const sf::Vector3f pos = spike->getPosition();
@@ -343,6 +533,7 @@ namespace
             {
                 drawBoxFootprint(
                     spikeVerts,
+                    spikeBorders,
                     *spike,
                     sf::Color(248, 86, 62, 210),
                     sf::Color(255, 196, 120, 230)
@@ -355,6 +546,7 @@ namespace
         }
 
         sf::VertexArray finishVerts(sf::PrimitiveType::Triangles);
+        sf::VertexArray finishBorders(sf::PrimitiveType::Triangles);
         {
             const sf::Vector3f pos = finishCube.getPosition();
             const sf::Vector3f size = finishCube.getSize();
@@ -364,6 +556,7 @@ namespace
                 {
                     drawBoxFootprint(
                         finishVerts,
+                        finishBorders,
                         finishCube,
                         sf::Color(255, 212, 82, 225),
                         sf::Color(255, 246, 180, 240)
@@ -377,26 +570,32 @@ namespace
         }
 
         target.draw(floorVerts);
+        target.draw(floorBorders);
         target.draw(wallVerts);
+        target.draw(wallBorders);
         target.draw(movingVerts);
+        target.draw(movingBorders);
         if (fullMode)
         {
             target.draw(spikeVerts);
+            target.draw(spikeBorders);
             target.draw(finishVerts);
+            target.draw(finishBorders);
         }
 
-        // Infinite slice ray clipped to radar viewport
-        const float angle = player.getAngle();
-        const sf::Vector2f dir{std::cos(angle), -std::sin(angle)};
-        sf::Vector2f rayA = center - dir * 500.f;
-        sf::Vector2f rayB = center + dir * 500.f;
+        // Infinite horizontal slice ray (always left-to-right matching screen)
         sf::VertexArray playerVerts(sf::PrimitiveType::Triangles);
-        if (clipSegmentToRect(rayA, rayB, innerBounds))
-            appendRadarSegment(playerVerts, rayA, rayB, 1.5f, sf::Color(110, 232, 255, 145));
+        appendRadarSegment(
+            playerVerts,
+            {innerBounds.position.x, center.y},
+            {innerBounds.position.x + innerBounds.size.x, center.y},
+            1.5f,
+            sf::Color(110, 232, 255, 145)
+        );
 
-        // Player 80-unit body segment on slice plane
+        // Player 80-unit body segment pointing straight right along the slice plane
         const float bodyLen = std::max(4.f, pSize.x * scale);
-        const sf::Vector2f bodyEnd = center + dir * bodyLen;
+        const sf::Vector2f bodyEnd{center.x + bodyLen, center.y};
         appendRadarSegment(playerVerts, center, bodyEnd, 3.5f, sf::Color(255, 120, 165));
         target.draw(playerVerts);
 
@@ -419,6 +618,21 @@ namespace
         pivot.setPosition(center);
         pivot.setFillColor(sf::Color::White);
         target.draw(pivot);
+
+        // Crisp world-North (+Y) marker on the radar border for global orientation
+        const sf::Vector2f northDir{sinA, -cosA};
+        const float maxRx = innerBounds.size.x * 0.5f - 5.f;
+        const float maxRy = innerBounds.size.y * 0.5f - 5.f;
+        const float tx = std::abs(northDir.x) > 1e-4f ? maxRx / std::abs(northDir.x) : 1e6f;
+        const float ty = std::abs(northDir.y) > 1e-4f ? maxRy / std::abs(northDir.y) : 1e6f;
+        const sf::Vector2f northPos = center + northDir * std::min(tx, ty);
+        sf::CircleShape northDot(3.f);
+        northDot.setOrigin({3.f, 3.f});
+        northDot.setPosition(northPos);
+        northDot.setFillColor(UITheme::gold);
+        northDot.setOutlineColor(sf::Color(6, 13, 26));
+        northDot.setOutlineThickness(1.f);
+        target.draw(northDot);
 
         // Crisp inner radar border
         sf::VertexArray frameVerts(sf::PrimitiveType::Triangles);
@@ -504,6 +718,11 @@ namespace
 
 }
 
+void LevelState::clearInstructionHistory()
+{
+    lastInstructedLevelIndex = -1;
+}
+
 LevelState::LevelState(AssetManager& assets,std::queue<StateRequest>& stateRequests,int levelIndex):
 State(assets,stateRequests),
 level(),
@@ -517,11 +736,12 @@ cameraAngle(0),
 worldView(sf::FloatRect({0.f, 0.f}, Display::virtualResolution)),
 cameraInitialized(false),
 levelIndex(levelIndex),
-instructionsShown(false)
+instructionsShown(levelIndex == lastInstructedLevelIndex)
 ,
 restartRequested(false)
 ,
 deathPending(false),
+fastRestart(false),
 shakeOnDeath(false),
 deathElapsed(0.f),
 fadeInElapsed(0.f),
@@ -565,6 +785,12 @@ rotationBlockedText(UITheme::makeText(assets, "BLOCKED", 11, UITheme::coral))
         spikes.push_back(std::make_unique<SpikeCube>(spike.position,spike.size));
 
     levelRenderer.reset(player);
+    assets.playMusic("assets/sounds/bgm_level.wav", 50.f, 1.f);
+}
+
+LevelState::~LevelState()
+{
+    assets.stopAllLoopingSounds();
 }
 
 void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -572,16 +798,22 @@ void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
     player.processEvent(event,window);
     if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
     {
-        if (level.allowRestart && keyPressed->scancode == sf::Keyboard::Scan::R)
+        if (level.allowRestart
+            && GameSettings::matchesAction(GameSettings::KeyAction::Restart, *keyPressed))
         {
+            assets.stopAllLoopingSounds();
+            assets.playSound("assets/sounds/restart.wav", 85.f);
             deathPending = true;
+            fastRestart = true;
             shakeOnDeath = false;
-            deathElapsed = 1.f;
+            deathElapsed = 0.f;
             restartRequested = true;
             return;
         }
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            assets.stopAllLoopingSounds();
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(
                 StateRequest(StateRequest::Type::Push,StateID::Pause)
             );
@@ -593,12 +825,13 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 {
     if (deathPending)
     {
+        assets.setMusicDucking(0.18f);
         levelRenderer.update(dt, player, cubes, spikes, *finishCube, true, shakeOnDeath);
-        constexpr float deathDelay = 1.f;
-        constexpr float fadeDuration = 0.35f;
-        constexpr float blackHoldDuration = 2.f;
+        const float totalDuration = fastRestart
+            ? (restartCloseDuration + restartHoldDuration)
+            : (deathImpactDelay + deathCloseDuration + deathHoldDuration);
         deathElapsed += std::max(dt, 0.f);
-        if (deathElapsed >= deathDelay + fadeDuration + blackHoldDuration)
+        if (deathElapsed >= totalDuration)
         {
             stateRequests.push(StateRequest(StateRequest::Type::Pop,StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push,StateID::Level,levelIndex));
@@ -607,6 +840,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
         }
         return;
     }
+
+    assets.playMusic("assets/sounds/bgm_level.wav", 50.f, 1.f);
 
     fadeInElapsed += std::max(dt, 0.f);
     if (instructionsShown)
@@ -617,8 +852,7 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     // Synchronize moving cubes and player physics across sub-steps so rising
     // or sliding platforms carry the player without embedding them.
     const bool speedUpPlatforms =
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+        GameSettings::isActionPressed(GameSettings::KeyAction::SpeedUpPlatforms);
     const float speedMultiplier = speedUpPlatforms ? platformSpeedUpMultiplier : 1.f;
     for (const auto& cube:cubes)
     {
@@ -662,6 +896,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     {
         if (player.hurtboxCollidesWith(*spike))
         {
+            assets.setMusicDucking(0.18f);
+            assets.playSound("assets/sounds/death_spike.wav", 90.f);
             deathPending = true;
             shakeOnDeath = true;
             deathElapsed = 0.f;
@@ -674,6 +910,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 
     if (!restartRequested && player.getPosition().z < -500.f)
     {
+        assets.setMusicDucking(0.18f);
+        assets.playSound("assets/sounds/death_fall.wav", 90.f);
         deathPending = true;
         shakeOnDeath = false;
         deathElapsed = 0.f;
@@ -698,6 +936,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     if (cameraInitialized && !instructionsShown)
     {
         instructionsShown = true;
+        lastInstructedLevelIndex = levelIndex;
+        assets.stopAllLoopingSounds();
         stateRequests.push(
             StateRequest(StateRequest::Type::Push,StateID::Instruct,levelIndex)
         );
@@ -706,15 +946,15 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     const sf::Vector3f playerPosition = player.getPosition();
     const float newAngle = player.getAngle();
     const bool playerIsMoving =
-        sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A)
-        || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D)
-        || (level.allowJump && sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W));
+        GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft)
+        || GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight)
+        || (level.allowJump && GameSettings::isActionPressed(GameSettings::KeyAction::Jump));
     const bool cameraIsMoving =
         level.allowCameraPan
-        && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)
-            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)
-            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)
-            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down));
+        && (GameSettings::isActionPressed(GameSettings::KeyAction::CameraLeft)
+            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraRight)
+            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraUp)
+            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraDown));
 
     // Rotation: keep the player's on-screen position unchanged.
     if (std::abs(newAngle - cameraAngle) > 0.0001f)
@@ -751,17 +991,17 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     {
         cameraPanned = true;
         float horizontalMovement = 0.f;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraLeft))
             horizontalMovement -= cameraMoveSpeed * dt;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraRight))
             horizontalMovement += cameraMoveSpeed * dt;
 
         cameraPosition.x += forward.x * horizontalMovement;
         cameraPosition.y += forward.y * horizontalMovement;
 
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraUp))
             cameraPosition.z += cameraMoveSpeed * dt;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraDown))
             cameraPosition.z -= cameraMoveSpeed * dt;
     }
 
@@ -826,6 +1066,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
         playerPosition.z + playerSize.y < deathWorldZ;
     if (!restartRequested && playerHasFallen)
     {
+        assets.setMusicDucking(0.18f);
+        assets.playSound("assets/sounds/death_fall.wav", 90.f);
         deathPending = true;
         shakeOnDeath = false;
         deathElapsed = 0.f;
@@ -834,6 +1076,9 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 
     if (!restartRequested && player.collidesWith(*finishCube))
     {
+        assets.stopAllLoopingSounds();
+        assets.stopMusic();
+        assets.playSound("assets/sounds/level_complete.wav", 92.f);
         earnedStars = levelTime <= level.starTimes[0] ? 3
             : levelTime <= level.starTimes[1] ? 2
             : levelTime <= level.starTimes[2] ? 1
@@ -857,10 +1102,8 @@ void LevelState::render(sf::RenderWindow& window)
     sf::Vector2f shakeOffset(0.f,0.f);
     if (shakeOnDeath && deathPending)
     {
-        constexpr float shakeDuration = 1.f;
-        constexpr float shakeAmplitude = 14.f;
-        const float progress = std::clamp(deathElapsed / shakeDuration,0.f,1.f);
-        const float amplitude = shakeAmplitude * (1.f - progress);
+        const float progress = std::clamp(deathElapsed / deathImpactDelay,0.f,1.f);
+        const float amplitude = 13.f * (1.f - progress);
         shakeOffset = {
             std::sin(deathElapsed * 71.f) * amplitude,
             std::cos(deathElapsed * 83.f) * amplitude
@@ -928,32 +1171,33 @@ void LevelState::render(sf::RenderWindow& window)
 
     if (deathPending)
     {
-        constexpr float deathDelay = 1.f;
-        constexpr float fadeDuration = 0.35f;
-        const float fadeProgress = std::clamp(
-            (deathElapsed - deathDelay) / fadeDuration,
-            0.f,
-            1.f
+        if (shakeOnDeath && deathElapsed < 0.16f)
+        {
+            const float flashRatio = 1.f - (deathElapsed / 0.16f);
+            sf::RectangleShape flash(Display::virtualResolution);
+            flash.setFillColor(sf::Color(
+                UITheme::coral.r,
+                UITheme::coral.g,
+                UITheme::coral.b,
+                static_cast<std::uint8_t>(92.f * flashRatio * flashRatio)
+            ));
+            window.draw(flash);
+        }
+
+        const float delay = fastRestart ? 0.f : deathImpactDelay;
+        const float closeDur = fastRestart ? restartCloseDuration : deathCloseDuration;
+        const float closeProgress = easeInOutCubic(
+            std::clamp((deathElapsed - delay) / closeDur, 0.f, 1.f)
         );
-        const float alpha = fadeProgress >= 1.f
-            ? 255.f
-            : 255.f * fadeProgress;
-        sf::RectangleShape fade(Display::virtualResolution);
-        fade.setFillColor(sf::Color(0,0,0,
-            static_cast<std::uint8_t>(alpha)));
-        window.draw(fade);
+        drawShutterTransition(
+            window,
+            closeProgress,
+            shakeOnDeath ? UITheme::coral : UITheme::accent
+        );
     }
     else
     {
-        constexpr float fadeInDuration = 0.5f;
-        const float fadeProgress = std::clamp(
-            fadeInElapsed / fadeInDuration,
-            0.f,
-            1.f
-        );
-        sf::RectangleShape fade(Display::virtualResolution);
-        fade.setFillColor(sf::Color(0,0,0,
-            static_cast<std::uint8_t>(255.f * (1.f - fadeProgress))));
-        window.draw(fade);
+        const float openT = std::clamp(fadeInElapsed / entryOpenDuration, 0.f, 1.f);
+        drawShutterTransition(window, 1.f - easeOutCubic(openT), UITheme::accent);
     }
 }

@@ -1,4 +1,5 @@
 #include "game/Player.hpp"
+#include "GameSettings.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -169,20 +170,20 @@ void Player::applyControls(
     bool allowRotate
 )
 {
-    // Opposite keys cancel out instead of D winning.
+    // Opposite keys cancel out instead of right winning.
     forwardSpeed = 0;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A))
+    if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft))
         forwardSpeed -= moveSpeed;
-    if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
+    if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight))
         forwardSpeed += moveSpeed;
 
     // Rotation is collision-checked; revert if it would put us inside a cube.
     float turnInput = 0.f;
     if (allowRotate)
     {
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Q))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateLeft))
             turnInput += 1.f;
-        if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::E))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateRight))
             turnInput -= 1.f;
     }
 
@@ -193,10 +194,24 @@ void Player::applyControls(
 
     if (rotatingActive)
     {
-        const float newAngle = angle + turnInput * rotationSpeed * dt;
+        if (turnInput != lastTurnDirection)
+        {
+            turnHoldTime = 0.f;
+            lastTurnDirection = turnInput;
+        }
+
+        // Fine turn ramp: quick taps nudge the slice precisely, holding ramps
+        // up to full rotation speed for fast mid-air Neo arcs.
+        constexpr float fineTurnStartFactor = 0.45f;
+        constexpr float fineTurnRampDuration = 0.085f;
+        const float rampT = std::clamp(turnHoldTime / fineTurnRampDuration, 0.f, 1.f);
+        const float speedFactor = fineTurnStartFactor + (1.f - fineTurnStartFactor) * rampT;
+
+        const float newAngle = angle + turnInput * rotationSpeed * speedFactor * dt;
         if (!overlapsAny(size, newAngle, position, cubes))
         {
             angle = newAngle;
+            turnHoldTime = std::min(turnHoldTime + dt, fineTurnRampDuration);
         }
         else
         {
@@ -204,8 +219,13 @@ void Player::applyControls(
             rotationBlockedTimer = 0.35f;
         }
     }
+    else
+    {
+        turnHoldTime = 0.f;
+        lastTurnDirection = 0.f;
+    }
 
-    if (allowJump && sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) && isOnGround)
+    if (allowJump && GameSettings::isActionPressed(GameSettings::KeyAction::Jump) && isOnGround)
     {
         upSpeed = jumpStrength;
         isOnGround = false;

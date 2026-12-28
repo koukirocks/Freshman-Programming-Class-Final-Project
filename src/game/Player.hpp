@@ -66,4 +66,6 @@ protected:
     bool rotationBlocked = false;
     float rotationDirection = 0.f;
     float rotationBlockedTimer = 0.f;
+    float turnHoldTime = 0.f;
+    float lastTurnDirection = 0.f;
 };

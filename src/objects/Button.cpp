@@ -70,10 +70,10 @@ Button::Button(
       hoveredColor(_hoveredColor),
       normalColor(_normalColor),
       currentFillColor(_normalColor),
+      assets(&assets),
       text(_text),
       hovered(false)
 {
-    (void)assets;
     text.setStyle(sf::Text::Bold);
     normalTextColor = text.getFillColor();
     hoveredTextColor = normalTextColor;
@@ -270,7 +270,7 @@ void Button::setLockedStyle()
     setEnabled(false);
 }
 
-void Button::update(sf::Vector2f mousePosition)
+void Button::syncHover(sf::Vector2f mousePosition)
 {
     if (!enabled)
     {
@@ -288,6 +288,16 @@ void Button::update(sf::Vector2f mousePosition)
     {
         setButtonColor(normalColor);
         text.setFillColor(normalTextColor);
+    }
+}
+
+void Button::update(sf::Vector2f mousePosition)
+{
+    const bool wasHovered = hovered;
+    syncHover(mousePosition);
+    if (!wasHovered && hovered && assets)
+    {
+        assets->playSound("assets/sounds/ui_hover.wav", 60.f, 1.f, 0.05f);
     }
 }
 

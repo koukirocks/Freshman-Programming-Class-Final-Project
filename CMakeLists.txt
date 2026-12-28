@@ -54,6 +54,7 @@ target_link_libraries(MyGame PRIVATE
     SFML::Graphics
     SFML::Window
     SFML::System
+    SFML::Audio
 )
 
 if(MSVC)

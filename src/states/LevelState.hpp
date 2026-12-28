@@ -26,6 +26,7 @@ private:
     bool instructionsShown;
     bool restartRequested;
     bool deathPending;
+    bool fastRestart;
     bool shakeOnDeath;
     float deathElapsed;
     float fadeInElapsed;
@@ -44,7 +45,10 @@ private:
     sf::Text rotationBlockedText;
 
 public:
+    static void clearInstructionHistory();
+
     LevelState(AssetManager& assets,std::queue<StateRequest>& stateRequests,int levelIndex);
+    ~LevelState() override;
     void processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window) override;
     void update(float dt,sf::RenderWindow& window) override;
     void render(sf::RenderWindow& window) override;

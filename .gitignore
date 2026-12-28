@@ -1,6 +1,7 @@
 # CMake build output
 /build/
 /cmake-build-*/
+/dist/
 
 # Visual Studio and MSBuild user-specific files
 *.user

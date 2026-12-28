@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include "GameSettings.hpp"
 #include "UITheme.hpp"
 
 Game::Game()
@@ -12,6 +13,9 @@ Game::Game()
         assets
     )
 {
+    GameSettings::loadKeyConfig();
+    GameSettings::loadSoundConfig();
+    assets.setMasterVolume(static_cast<float>(GameSettings::soundVolume));
     window.setFramerateLimit(60);
     Display::setView(window,Display::virtualCenter);
     stateStack.push(stateStack.createState(StateID::Menu));
@@ -38,6 +42,7 @@ void Game::run()
         }
         Display::setView(window,Display::virtualCenter);
         stateStack.update(dt,window);
+        assets.updateAudio(dt);
         window.clear(UITheme::background);
         stateStack.render(window);
         window.display();

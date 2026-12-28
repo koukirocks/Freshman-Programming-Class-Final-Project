@@ -2,7 +2,7 @@
 tutorial
 player_position -600 100 200
 player_size 80 80
-star_times 30 75 150
+star_times 6 10 18
 instruction "前面那些發紅光、還會冒火星的是岩漿，\n碰到就直接重來了。\n\n走之前先看清楚岩漿的位置！" 205 165 28 "開始" 640 555 180 54
 cube -800 0 0 700 500 200
 cube 100 0 0 1000 500 200

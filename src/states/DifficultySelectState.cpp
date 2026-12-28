@@ -125,6 +125,7 @@ DifficultySelectState::DifficultySelectState(
     startButton.setTextColor(UITheme::buttonText);
 
     rebuildCards();
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
 }
 
 void DifficultySelectState::rebuildCards()
@@ -182,19 +183,24 @@ void DifficultySelectState::processEvent(const std::optional<sf::Event>& event, 
         {
             if (cardButtons[i].isHovered(mousePosition))
             {
+                assets.playSound("assets/sounds/ui_click.wav", 85.f);
                 selectedDifficulty = cardDifficulties[i];
                 rebuildCards();
+                for (auto& card : cardButtons)
+                    card.syncHover(mousePosition);
                 return;
             }
         }
 
         if (backButton.isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (startButton.isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             GameSettings::applyDifficulty(selectedDifficulty);
             GameSettings::difficultyChosen = true;
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
@@ -205,12 +211,14 @@ void DifficultySelectState::processEvent(const std::optional<sf::Event>& event, 
     {
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (keyPressed->scancode == sf::Keyboard::Scan::Enter
             || keyPressed->scancode == sf::Keyboard::Scan::Space)
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             GameSettings::applyDifficulty(selectedDifficulty);
             GameSettings::difficultyChosen = true;
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
@@ -221,6 +229,7 @@ void DifficultySelectState::processEvent(const std::optional<sf::Event>& event, 
 
 void DifficultySelectState::update(float dt, sf::RenderWindow& window)
 {
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
     backdrop.update(dt);
     const sf::Vector2f mousePosition = Display::mousePosition(window);
     for (auto& card : cardButtons)

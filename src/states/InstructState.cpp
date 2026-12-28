@@ -87,18 +87,28 @@ void InstructState::processEvent(const std::optional<sf::Event>& event, sf::Rend
         const sf::Vector2f mousePosition = Display::mousePosition(window);
         if (buttons[0].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             if (++currentInstruction < instructions.size())
+            {
                 showInstruction();
+                for (auto& b : buttons)
+                    b.syncHover(mousePosition);
+            }
             else
+            {
+                assets.setMusicDucking(1.f);
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
+            }
         }
     }
     if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
     {
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            assets.setMusicDucking(1.f);
             stateRequests.push(
                 StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
@@ -106,12 +116,20 @@ void InstructState::processEvent(const std::optional<sf::Event>& event, sf::Rend
         else if (keyPressed->scancode == sf::Keyboard::Scan::Enter
             || keyPressed->scancode == sf::Keyboard::Scan::Space)
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             if (++currentInstruction < instructions.size())
+            {
                 showInstruction();
+                for (auto& b : buttons)
+                    b.syncHover(Display::mousePosition(window));
+            }
             else
+            {
+                assets.setMusicDucking(1.f);
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
+            }
         }
     }
 }
@@ -119,6 +137,7 @@ void InstructState::processEvent(const std::optional<sf::Event>& event, sf::Rend
 void InstructState::update(float dt, sf::RenderWindow& window)
 {
     (void)dt;
+    assets.setMusicDucking(0.6f);
     const sf::Vector2f mousePosition = Display::mousePosition(window);
     for (auto& button : buttons)
         button.update(mousePosition);

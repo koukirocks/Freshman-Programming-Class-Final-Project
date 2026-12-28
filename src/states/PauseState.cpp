@@ -1,4 +1,5 @@
 #include "states/PauseState.hpp"
+#include "states/LevelState.hpp"
 
 #include "UIStyle.hpp"
 #include "UITheme.hpp"
@@ -79,22 +80,29 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         const sf::Vector2f mousePosition = Display::mousePosition(window);
         if (buttons[0].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
+            assets.setMusicDucking(1.f);
             stateRequests.push(
                 StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
         }
         else if (buttons[1].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Settings));
         }
         else if (buttons[2].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            LevelState::clearInstructionHistory();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (buttons[3].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            LevelState::clearInstructionHistory();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
@@ -104,6 +112,8 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
     {
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            assets.setMusicDucking(1.f);
             stateRequests.push(
                 StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
@@ -114,6 +124,7 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
 void PauseState::update(float dt, sf::RenderWindow& window)
 {
     (void)dt;
+    assets.setMusicDucking(0.35f);
     const sf::Vector2f mousePosition = Display::mousePosition(window);
     for (auto& button : buttons)
         button.update(mousePosition);

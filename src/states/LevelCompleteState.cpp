@@ -1,4 +1,5 @@
 #include "states/LevelCompleteState.hpp"
+#include "states/LevelState.hpp"
 
 #include "LevelProgress.hpp"
 #include "UIStyle.hpp"
@@ -165,6 +166,8 @@ void LevelCompleteState::processEvent(
         const sf::Vector2f mousePosition = Display::mousePosition(window);
         if (hasNextLevel && buttons[0].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
+            LevelState::clearInstructionHistory();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
@@ -174,6 +177,7 @@ void LevelCompleteState::processEvent(
         }
         else if (buttons[hasNextLevel ? 1 : 0].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
@@ -183,11 +187,15 @@ void LevelCompleteState::processEvent(
         }
         else if (buttons[hasNextLevel ? 2 : 1].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            LevelState::clearInstructionHistory();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
         else if (buttons[hasNextLevel ? 3 : 2].isHovered(mousePosition))
         {
+            assets.playSound("assets/sounds/ui_back.wav", 82.f);
+            LevelState::clearInstructionHistory();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
         }

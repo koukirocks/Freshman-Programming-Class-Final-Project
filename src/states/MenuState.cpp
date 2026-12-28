@@ -137,6 +137,7 @@ MenuState::MenuState(AssetManager& assets, std::queue<StateRequest>& stateReques
     texts.push_back(subtitle);
 
     panel = UITheme::makePanel({340.f, 128.f}, {600.f, 434.f});
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
 }
 
 void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
@@ -151,6 +152,7 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
             const sf::Vector2f mousePosition = Display::mousePosition(window);
             if (buttons[0].isHovered(mousePosition))
             {
+                assets.playSound("assets/sounds/ui_click.wav", 85.f);
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Pop, StateID::Null)
                 );
@@ -160,6 +162,7 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
             }
             else if (buttons[1].isHovered(mousePosition))
             {
+                assets.playSound("assets/sounds/ui_click.wav", 85.f);
                 stateRequests.push(
                     StateRequest(StateRequest::Type::Push, StateID::Settings)
                 );
@@ -171,6 +174,7 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
         if (keyPressed->scancode == sf::Keyboard::Scan::Enter
             || keyPressed->scancode == sf::Keyboard::Scan::Space)
         {
+            assets.playSound("assets/sounds/ui_click.wav", 85.f);
             stateRequests.push(
                 StateRequest(StateRequest::Type::Pop, StateID::Null)
             );
@@ -183,6 +187,7 @@ void MenuState::processEvent(const std::optional<sf::Event>& event, sf::RenderWi
 
 void MenuState::update(float dt, sf::RenderWindow& window)
 {
+    assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
     elapsed += std::clamp(dt, 0.f, 0.05f);
     backdrop.update(dt);
     const sf::Vector2f mousePosition = Display::mousePosition(window);

@@ -16,6 +16,7 @@ private:
     sf::Color normalTextColor{8, 17, 31};
     sf::Color hoveredTextColor{8, 17, 31};
     bool hasCustomHoveredTextColor = false;
+    AssetManager* assets = nullptr;
     sf::Text text;
     bool hovered = false;
     bool enabled = true;
@@ -41,6 +42,7 @@ public:
     void setBorderColor(sf::Color color);
     void setSecondaryStyle();
     void setLockedStyle();
+    void syncHover(sf::Vector2f mousePosition);
     void update(sf::Vector2f mousePosition);
     void render(sf::RenderWindow& window);
 };
