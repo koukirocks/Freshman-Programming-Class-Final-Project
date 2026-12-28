@@ -4,8 +4,8 @@
 
 namespace Display
 {
-    inline constexpr sf::Vector2f virtualResolution{1280.f, 720.f};
-    inline constexpr sf::Vector2f virtualCenter{640.f, 360.f};
+    inline constexpr sf::Vector2f virtualResolution{1920.f, 1080.f};
+    inline constexpr sf::Vector2f virtualCenter{960.f, 540.f};
 
     inline sf::Vector2f mousePosition(const sf::RenderWindow& window)
     {

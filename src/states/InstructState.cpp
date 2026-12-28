@@ -6,7 +6,13 @@
 #include <SFML/Graphics.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
+
+namespace
+{
+    constexpr float uiScale = 1.5f;
+}
 
 InstructState::InstructState(
     AssetManager& assets,
@@ -16,8 +22,8 @@ InstructState::InstructState(
     : State(assets, stateRequests),
       assets(assets),
       text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "", 1),
-      headerText(UITheme::makeText(assets, "", 14, UITheme::accent)),
-      skipHintText(UITheme::makeText(assets, "ESC  SKIP", 14, UITheme::mutedText)),
+      headerText(UITheme::makeText(assets, "", 21, UITheme::accent)),
+      skipHintText(UITheme::makeText(assets, "ESC  SKIP", 21, UITheme::mutedText)),
       currentInstruction(0)
 {
     const auto levelFiles = getLevelFiles();
@@ -29,9 +35,9 @@ InstructState::InstructState(
 
     BG = sf::RectangleShape(Display::virtualResolution);
     BG.setFillColor(sf::Color(4, 8, 18, 165));
-    panel = UITheme::makePanel({140.f, 52.f}, {1000.f, 582.f});
+    panel = UITheme::makePanel({210.f, 78.f}, {1500.f, 873.f});
 
-    UITheme::centerText(skipHintText, {1048.f, 80.f});
+    UITheme::centerText(skipHintText, {1572.f, 120.f});
     showInstruction();
 }
 
@@ -42,16 +48,19 @@ void InstructState::showInstruction()
         "GUIDE   " + std::to_string(currentInstruction + 1)
         + " / " + std::to_string(instructions.size())
     );
-    UITheme::centerText(headerText, {244.f, 80.f});
+    UITheme::centerText(headerText, {366.f, 120.f});
 
+    const unsigned int scaledTextSize = static_cast<unsigned int>(
+        std::lround(static_cast<float>(instruction.textSize) * uiScale)
+    );
     text.setString(sf::String::fromUtf8(
         instruction.text.begin(),
         instruction.text.end()
     ));
-    text.setCharacterSize(instruction.textSize);
+    text.setCharacterSize(scaledTextSize);
     text.setFillColor(UITheme::text);
     text.setStyle(sf::Text::Bold);
-    text.setPosition(instruction.textPosition);
+    text.setPosition(instruction.textPosition * uiScale);
 
     buttons.clear();
     Button nextButton(
@@ -64,12 +73,12 @@ void InstructState::showInstruction()
                 instruction.buttonText.begin(),
                 instruction.buttonText.end()
             ),
-            std::min(instruction.textSize, 28u)
+            std::min(scaledTextSize, 42u)
         ),
         assets
     );
-    nextButton.setPosition(instruction.buttonPosition);
-    nextButton.setSize(instruction.buttonSize);
+    nextButton.setPosition(instruction.buttonPosition * uiScale);
+    nextButton.setSize(instruction.buttonSize * uiScale);
     nextButton.setTextColor(UITheme::buttonText);
     buttons.push_back(nextButton);
 }
@@ -146,18 +155,18 @@ void InstructState::update(float dt, sf::RenderWindow& window)
 void InstructState::render(sf::RenderWindow& window)
 {
     window.draw(BG);
-    UIStyle::drawPanel(window, {{140.f, 52.f}, {1000.f, 582.f}});
+    UIStyle::drawPanel(window, {{210.f, 78.f}, {1500.f, 873.f}});
 
     UIStyle::drawBadge(
         window,
-        {{168.f, 66.f}, {152.f, 28.f}},
+        {{252.f, 99.f}, {228.f, 42.f}},
         sf::Color(18, 38, 68, 235),
         sf::Color(12, 24, 46, 240),
         sf::Color(76, 201, 240, 150)
     );
     UIStyle::drawBadge(
         window,
-        {{990.f, 66.f}, {116.f, 28.f}},
+        {{1485.f, 99.f}, {174.f, 42.f}},
         sf::Color(14, 28, 52, 220),
         sf::Color(10, 20, 38, 230),
         sf::Color(76, 201, 240, 90)
@@ -166,7 +175,7 @@ void InstructState::render(sf::RenderWindow& window)
     UIStyle::drawTextWithShadow(window, headerText);
     UIStyle::drawTextWithShadow(window, skipHintText);
     UIStyle::drawTextWithShadow(window, text);
-    UIStyle::drawDivider(window, 640.f, 496.f, 840.f);
+    UIStyle::drawDivider(window, 960.f, 744.f, 1260.f);
     for (auto& button : buttons)
         button.render(window);
 }

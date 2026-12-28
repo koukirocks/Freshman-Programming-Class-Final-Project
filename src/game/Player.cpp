@@ -167,23 +167,34 @@ void Player::applyControls(
     float dt,
     const std::vector<std::unique_ptr<Cube>>& cubes,
     bool allowJump,
-    bool allowRotate
+    bool allowRotate,
+    bool ignoreLeftMouse,
+    bool ignoreRightMouse,
+    bool allowMove
 )
 {
+    if (isOnGround)
+        coyoteTimer = coyoteDuration;
+    else
+        coyoteTimer = std::max(0.f, coyoteTimer - dt);
+
     // Opposite keys cancel out instead of right winning.
     forwardSpeed = 0;
-    if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft))
-        forwardSpeed -= moveSpeed;
-    if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight))
-        forwardSpeed += moveSpeed;
+    if (allowMove)
+    {
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft, ignoreLeftMouse, ignoreRightMouse))
+            forwardSpeed -= moveSpeed;
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight, ignoreLeftMouse, ignoreRightMouse))
+            forwardSpeed += moveSpeed;
+    }
 
     // Rotation is collision-checked; revert if it would put us inside a cube.
     float turnInput = 0.f;
     if (allowRotate)
     {
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateLeft))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateLeft, ignoreLeftMouse, ignoreRightMouse))
             turnInput += 1.f;
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateRight))
+        if (GameSettings::isActionPressed(GameSettings::KeyAction::RotateRight, ignoreLeftMouse, ignoreRightMouse))
             turnInput -= 1.f;
     }
 
@@ -225,10 +236,13 @@ void Player::applyControls(
         lastTurnDirection = 0.f;
     }
 
-    if (allowJump && GameSettings::isActionPressed(GameSettings::KeyAction::Jump) && isOnGround)
+    if (allowJump
+        && GameSettings::isActionPressed(GameSettings::KeyAction::Jump, ignoreLeftMouse, ignoreRightMouse)
+        && (isOnGround || coyoteTimer > 0.f))
     {
         upSpeed = jumpStrength;
         isOnGround = false;
+        coyoteTimer = 0.f;
     }
 }
 

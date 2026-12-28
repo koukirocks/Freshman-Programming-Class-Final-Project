@@ -52,11 +52,11 @@ namespace
             sf::RectangleShape(),
             UITheme::accentHover,
             UITheme::accent,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, primary ? 22u : 19u),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, primary ? 33u : 28u),
             assets
         );
         button.setPosition(position);
-        button.setSize({270.f, primary ? 54.f : 50.f});
+        button.setSize({405.f, primary ? 81.f : 75.f});
         if (primary)
             button.setTextColor(UITheme::buttonText);
         else
@@ -73,9 +73,9 @@ LevelCompleteState::LevelCompleteState(
     int _stars
 )
     : State(assets, stateRequests),
-      text(UITheme::makeText(assets, "LEVEL COMPLETE", 38, UITheme::text)),
-      timeLabel(UITheme::makeText(assets, "", 30, UITheme::accent)),
-      bestTimeLabel(UITheme::makeText(assets, "", 18, UITheme::mutedText)),
+      text(UITheme::makeText(assets, "LEVEL COMPLETE", 57, UITheme::text)),
+      timeLabel(UITheme::makeText(assets, "", 45, UITheme::accent)),
+      bestTimeLabel(UITheme::makeText(assets, "", 27, UITheme::mutedText)),
       levelIndex(_levelIndex),
       stars(_stars),
       hasNextLevel(false),
@@ -103,50 +103,53 @@ LevelCompleteState::LevelCompleteState(
     backdropDim = sf::RectangleShape(Display::virtualResolution);
     backdropDim.setFillColor(sf::Color(4, 8, 18, 185));
 
-    UITheme::centerText(text, {640.f, 88.f});
+    UITheme::centerText(text, {960.f, 132.f});
 
     timeLabel.setString("TIME   " + formatTime(completionTime));
-    UITheme::centerText(timeLabel, {640.f, 162.f});
+    UITheme::centerText(timeLabel, {960.f, 243.f});
 
-    bestTimeLabel.setString("BEST   " + formatTime(LevelProgress::getBestTime(levelIndex)));
-    UITheme::centerText(bestTimeLabel, {640.f, 198.f});
+    bestTimeLabel.setString(
+        "BEST   " + formatTime(LevelProgress::getBestTime(levelIndex))
+        + "   |   DEATHS   " + std::to_string(LevelProgress::getCurrentLevelDeaths())
+    );
+    UITheme::centerText(bestTimeLabel, {960.f, 297.f});
 
     for (std::size_t star = 0; star < 3; ++star)
     {
         const sf::Vector2f center{
-            640.f + 86.f * (static_cast<float>(star) - 1.f),
-            266.f
+            960.f + 129.f * (static_cast<float>(star) - 1.f),
+            399.f
         };
         filledStars[star].setOrigin({32.f, 32.f});
         emptyStars[star].setOrigin({32.f, 32.f});
         filledStars[star].setPosition(center);
         emptyStars[star].setPosition(center);
-        filledStars[star].setScale({0.84f, 0.84f});
-        emptyStars[star].setScale({0.84f, 0.84f});
+        filledStars[star].setScale({1.26f, 1.26f});
+        emptyStars[star].setScale({1.26f, 1.26f});
 
         sf::Text standard = UITheme::makeText(
             assets,
             formatStandard(level.starTimes[2 - star]),
-            15,
+            22,
             (static_cast<int>(star) < stars) ? UITheme::gold : UITheme::mutedText
         );
-        UITheme::centerText(standard, {center.x, 314.f});
+        UITheme::centerText(standard, {center.x, 471.f});
         starStandards.push_back(std::move(standard));
     }
 
-    panel = UITheme::makePanel({360.f, 40.f}, {560.f, 640.f});
+    panel = UITheme::makePanel({540.f, 60.f}, {840.f, 960.f});
     if (hasNextLevel)
     {
-        buttons.push_back(makeButton(assets, "NEXT LEVEL", {640.f, 392.f}, true));
-        buttons.push_back(makeButton(assets, "RETRY", {640.f, 464.f}, false));
-        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640.f, 536.f}, false));
-        buttons.push_back(makeButton(assets, "MAIN MENU", {640.f, 608.f}, false));
+        buttons.push_back(makeButton(assets, "NEXT LEVEL", {960.f, 588.f}, true));
+        buttons.push_back(makeButton(assets, "RETRY", {960.f, 696.f}, false));
+        buttons.push_back(makeButton(assets, "LEVEL SELECT", {960.f, 804.f}, false));
+        buttons.push_back(makeButton(assets, "MAIN MENU", {960.f, 912.f}, false));
     }
     else
     {
-        buttons.push_back(makeButton(assets, "RETRY", {640.f, 398.f}, true));
-        buttons.push_back(makeButton(assets, "LEVEL SELECT", {640.f, 472.f}, false));
-        buttons.push_back(makeButton(assets, "MAIN MENU", {640.f, 546.f}, false));
+        buttons.push_back(makeButton(assets, "RETRY", {960.f, 597.f}, true));
+        buttons.push_back(makeButton(assets, "LEVEL SELECT", {960.f, 708.f}, false));
+        buttons.push_back(makeButton(assets, "MAIN MENU", {960.f, 819.f}, false));
     }
 }
 
@@ -168,6 +171,7 @@ void LevelCompleteState::processEvent(
         {
             assets.playSound("assets/sounds/ui_click.wav", 85.f);
             LevelState::clearInstructionHistory();
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
@@ -178,6 +182,7 @@ void LevelCompleteState::processEvent(
         else if (buttons[hasNextLevel ? 1 : 0].isHovered(mousePosition))
         {
             assets.playSound("assets/sounds/ui_click.wav", 85.f);
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(
                 StateRequest::Type::Push,
@@ -189,6 +194,7 @@ void LevelCompleteState::processEvent(
         {
             assets.playSound("assets/sounds/ui_back.wav", 82.f);
             LevelState::clearInstructionHistory();
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
         }
@@ -196,6 +202,7 @@ void LevelCompleteState::processEvent(
         {
             assets.playSound("assets/sounds/ui_back.wav", 82.f);
             LevelState::clearInstructionHistory();
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
         }
@@ -215,12 +222,12 @@ void LevelCompleteState::render(sf::RenderWindow& window)
     window.draw(backdropDim);
     sparkles.renderParticlesOnly(window, Display::virtualResolution);
 
-    UIStyle::drawPanel(window, {{360.f, 40.f}, {560.f, 640.f}}, UITheme::gold);
-    UIStyle::drawDivider(window, 640.f, 122.f, 380.f, UITheme::gold);
+    UIStyle::drawPanel(window, {{540.f, 60.f}, {840.f, 960.f}}, UITheme::gold);
+    UIStyle::drawDivider(window, 960.f, 183.f, 570.f, UITheme::gold);
 
     UIStyle::drawBadge(
         window,
-        {{430.f, 138.f}, {420.f, 80.f}},
+        {{645.f, 207.f}, {630.f, 120.f}},
         sf::Color(16, 32, 58, 235),
         sf::Color(10, 20, 38, 240),
         sf::Color(76, 201, 240, 120)
@@ -235,8 +242,8 @@ void LevelCompleteState::render(sf::RenderWindow& window)
         if (star < stars)
         {
             const sf::Vector2f pos = filledStars[star].getPosition();
-            sf::CircleShape glow(32.f);
-            glow.setOrigin({32.f, 32.f});
+            sf::CircleShape glow(48.f);
+            glow.setOrigin({48.f, 48.f});
             glow.setPosition(pos);
             glow.setFillColor(sf::Color(255, 212, 82, 34));
             window.draw(glow, sf::RenderStates(sf::BlendAdd));
@@ -251,7 +258,7 @@ void LevelCompleteState::render(sf::RenderWindow& window)
     for (auto& standard : starStandards)
         UIStyle::drawTextWithShadow(window, standard);
 
-    UIStyle::drawDivider(window, 640.f, 344.f, 360.f, sf::Color(76, 201, 240, 140));
+    UIStyle::drawDivider(window, 960.f, 516.f, 540.f, sf::Color(76, 201, 240, 140));
 
     for (auto& button : buttons)
         button.render(window);

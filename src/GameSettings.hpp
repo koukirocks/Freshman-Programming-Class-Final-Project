@@ -4,12 +4,14 @@
 
 #include <SFML/Window/Event.hpp>
 #include <SFML/Window/Keyboard.hpp>
+#include <SFML/Window/Mouse.hpp>
 
 #include <algorithm>
 #include <array>
 #include <cctype>
 #include <cstddef>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 
@@ -39,11 +41,66 @@ namespace GameSettings
         RotateRight,
         SpeedUpPlatforms,
         Restart,
-        CameraLeft,
-        CameraRight,
-        CameraUp,
-        CameraDown,
+        FreeCamera,
         Count
+    };
+
+    enum class InputKind
+    {
+        None = 0,
+        Keyboard,
+        Mouse
+    };
+
+    struct InputBinding
+    {
+        InputKind kind = InputKind::None;
+        sf::Keyboard::Key key = sf::Keyboard::Key::Unknown;
+        sf::Mouse::Button mouseButton = sf::Mouse::Button::Left;
+
+        constexpr bool isNone() const
+        {
+            return kind == InputKind::None
+                || (kind == InputKind::Keyboard && key == sf::Keyboard::Key::Unknown);
+        }
+
+        constexpr bool operator==(const InputBinding& other) const
+        {
+            if (kind != other.kind)
+                return false;
+            switch (kind)
+            {
+                case InputKind::None:
+                    return true;
+                case InputKind::Keyboard:
+                    return key == other.key;
+                case InputKind::Mouse:
+                    return mouseButton == other.mouseButton;
+            }
+            return true;
+        }
+
+        constexpr bool operator!=(const InputBinding& other) const
+        {
+            return !(*this == other);
+        }
+
+        static constexpr InputBinding none()
+        {
+            return InputBinding{InputKind::None, sf::Keyboard::Key::Unknown, sf::Mouse::Button::Left};
+        }
+
+        static constexpr InputBinding fromKey(sf::Keyboard::Key k)
+        {
+            if (k == sf::Keyboard::Key::Unknown)
+                return none();
+            return InputBinding{InputKind::Keyboard, k, sf::Mouse::Button::Left};
+        }
+
+        static constexpr InputBinding fromMouse(sf::Mouse::Button b)
+        {
+            return InputBinding{InputKind::Mouse, sf::Keyboard::Key::Unknown, b};
+        }
     };
 
     inline constexpr std::size_t keyActionCount = static_cast<std::size_t>(KeyAction::Count);
@@ -56,70 +113,67 @@ namespace GameSettings
     inline bool showRotationFeedback = true;
     inline int soundVolume = 100;
 
-    using ActionKeyBindings = std::array<sf::Keyboard::Key, keySlotsPerAction>;
+    using ActionKeyBindings = std::array<InputBinding, keySlotsPerAction>;
     using KeyBindingsArray = std::array<ActionKeyBindings, keyActionCount>;
 
     inline constexpr KeyBindingsArray defaultKeyBindings()
     {
         return {{
-            {sf::Keyboard::Key::A,      sf::Keyboard::Key::Unknown}, // MoveLeft
-            {sf::Keyboard::Key::D,      sf::Keyboard::Key::Unknown}, // MoveRight
-            {sf::Keyboard::Key::Space,  sf::Keyboard::Key::W},       // Jump
-            {sf::Keyboard::Key::Q,      sf::Keyboard::Key::Unknown}, // RotateLeft
-            {sf::Keyboard::Key::E,      sf::Keyboard::Key::Unknown}, // RotateRight
-            {sf::Keyboard::Key::LShift, sf::Keyboard::Key::Unknown}, // SpeedUpPlatforms
-            {sf::Keyboard::Key::R,      sf::Keyboard::Key::Unknown}, // Restart
-            {sf::Keyboard::Key::Left,   sf::Keyboard::Key::Unknown}, // CameraLeft
-            {sf::Keyboard::Key::Right,  sf::Keyboard::Key::Unknown}, // CameraRight
-            {sf::Keyboard::Key::Up,     sf::Keyboard::Key::Unknown}, // CameraUp
-            {sf::Keyboard::Key::Down,   sf::Keyboard::Key::Unknown}  // CameraDown
+            {InputBinding::fromKey(sf::Keyboard::Key::A),      InputBinding::none()},                               // MoveLeft
+            {InputBinding::fromKey(sf::Keyboard::Key::D),      InputBinding::none()},                               // MoveRight
+            {InputBinding::fromKey(sf::Keyboard::Key::Space),  InputBinding::fromKey(sf::Keyboard::Key::W)},        // Jump
+            {InputBinding::fromKey(sf::Keyboard::Key::Left),   InputBinding::none()},                               // RotateLeft
+            {InputBinding::fromKey(sf::Keyboard::Key::Right),  InputBinding::none()},                               // RotateRight
+            {InputBinding::fromKey(sf::Keyboard::Key::LShift), InputBinding::none()},                               // SpeedUpPlatforms
+            {InputBinding::fromKey(sf::Keyboard::Key::R),      InputBinding::none()},                               // Restart
+            {InputBinding::fromKey(sf::Keyboard::Key::C),      InputBinding::none()}                                // FreeCamera
         }};
     }
 
     inline KeyBindingsArray keyBindings = defaultKeyBindings();
 
-    inline sf::Keyboard::Key getKey(KeyAction action, std::size_t slot = 0)
+    inline InputBinding getBinding(KeyAction action, std::size_t slot = 0)
     {
         const std::size_t index = static_cast<std::size_t>(action);
         if (index >= keyActionCount || slot >= keySlotsPerAction)
-            return sf::Keyboard::Key::Unknown;
+            return InputBinding::none();
         return keyBindings[index][slot];
     }
 
-    inline void setKey(KeyAction action, sf::Keyboard::Key key, std::size_t slot = 0)
+    inline void setBinding(KeyAction action, InputBinding binding, std::size_t slot = 0)
     {
-        if (key == sf::Keyboard::Key::Escape)
+        if (binding.kind == InputKind::Keyboard && binding.key == sf::Keyboard::Key::Escape)
             return;
 
         const std::size_t index = static_cast<std::size_t>(action);
         if (index >= keyActionCount || slot >= keySlotsPerAction)
             return;
 
-        // Primary slot always keeps a valid key; secondary slot can be cleared.
-        if (key == sf::Keyboard::Key::Unknown)
+        // Primary slot always keeps a valid binding; secondary slot can be cleared.
+        if (binding.isNone())
         {
             if (slot > 0)
-                keyBindings[index][slot] = sf::Keyboard::Key::Unknown;
+                keyBindings[index][slot] = InputBinding::none();
             return;
         }
 
-        const sf::Keyboard::Key previous = keyBindings[index][slot];
-        if (previous == key)
+        const InputBinding previous = keyBindings[index][slot];
+        if (previous == binding)
             return;
 
         for (std::size_t i = 0; i < keyActionCount; ++i)
         {
             for (std::size_t s = 0; s < keySlotsPerAction; ++s)
             {
-                if ((i != index || s != slot) && keyBindings[i][s] == key)
+                if ((i != index || s != slot) && keyBindings[i][s] == binding)
                 {
                     keyBindings[i][s] = previous;
-                    keyBindings[index][slot] = key;
+                    keyBindings[index][slot] = binding;
                     return;
                 }
             }
         }
-        keyBindings[index][slot] = key;
+        keyBindings[index][slot] = binding;
     }
 
     inline bool hasCustomKeyBindings()
@@ -132,14 +186,40 @@ namespace GameSettings
         keyBindings = defaultKeyBindings();
     }
 
-    inline bool isActionPressed(KeyAction action)
+    inline bool isBindingPressed(
+        const InputBinding& binding,
+        bool ignoreLeftMouse = false,
+        bool ignoreRightMouse = false
+    )
+    {
+        if (binding.kind == InputKind::Keyboard)
+        {
+            return binding.key != sf::Keyboard::Key::Unknown
+                && sf::Keyboard::isKeyPressed(binding.key);
+        }
+        if (binding.kind == InputKind::Mouse)
+        {
+            if (binding.mouseButton == sf::Mouse::Button::Left && ignoreLeftMouse)
+                return false;
+            if (binding.mouseButton == sf::Mouse::Button::Right && ignoreRightMouse)
+                return false;
+            return sf::Mouse::isButtonPressed(binding.mouseButton);
+        }
+        return false;
+    }
+
+    inline bool isActionPressed(
+        KeyAction action,
+        bool ignoreLeftMouse = false,
+        bool ignoreRightMouse = false
+    )
     {
         const std::size_t index = static_cast<std::size_t>(action);
         if (index >= keyActionCount)
             return false;
-        for (sf::Keyboard::Key key : keyBindings[index])
+        for (const InputBinding& binding : keyBindings[index])
         {
-            if (key != sf::Keyboard::Key::Unknown && sf::Keyboard::isKeyPressed(key))
+            if (isBindingPressed(binding, ignoreLeftMouse, ignoreRightMouse))
                 return true;
         }
         return false;
@@ -156,11 +236,37 @@ namespace GameSettings
                 : event.code;
         if (localized == sf::Keyboard::Key::Unknown)
             return false;
-        for (sf::Keyboard::Key target : keyBindings[index])
+        const InputBinding target = InputBinding::fromKey(localized);
+        for (const InputBinding& binding : keyBindings[index])
         {
-            if (target != sf::Keyboard::Key::Unknown && localized == target)
+            if (binding == target)
                 return true;
         }
+        return false;
+    }
+
+    inline bool matchesAction(KeyAction action, const sf::Event::MouseButtonPressed& event)
+    {
+        const std::size_t index = static_cast<std::size_t>(action);
+        if (index >= keyActionCount)
+            return false;
+        const InputBinding target = InputBinding::fromMouse(event.button);
+        for (const InputBinding& binding : keyBindings[index])
+        {
+            if (binding == target)
+                return true;
+        }
+        return false;
+    }
+
+    inline bool matchesAction(KeyAction action, const std::optional<sf::Event>& event)
+    {
+        if (!event.has_value())
+            return false;
+        if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
+            return matchesAction(action, *keyPressed);
+        if (const auto* mousePressed = event->getIf<sf::Event::MouseButtonPressed>())
+            return matchesAction(action, *mousePressed);
         return false;
     }
 
@@ -175,10 +281,7 @@ namespace GameSettings
             case KeyAction::RotateRight:      return "rotate_right";
             case KeyAction::SpeedUpPlatforms: return "speed_up_platforms";
             case KeyAction::Restart:          return "restart";
-            case KeyAction::CameraLeft:       return "camera_left";
-            case KeyAction::CameraRight:      return "camera_right";
-            case KeyAction::CameraUp:         return "camera_up";
-            case KeyAction::CameraDown:       return "camera_down";
+            case KeyAction::FreeCamera:       return "free_camera";
             case KeyAction::Count:            break;
         }
         return "";
@@ -195,10 +298,7 @@ namespace GameSettings
             case KeyAction::RotateRight:      return "ROTATE RIGHT";
             case KeyAction::SpeedUpPlatforms: return "FAST PLATFORMS";
             case KeyAction::Restart:          return "RESTART LEVEL";
-            case KeyAction::CameraLeft:       return "CAMERA LEFT";
-            case KeyAction::CameraRight:      return "CAMERA RIGHT";
-            case KeyAction::CameraUp:         return "CAMERA UP";
-            case KeyAction::CameraDown:       return "CAMERA DOWN";
+            case KeyAction::FreeCamera:       return "FREE CAMERA";
             case KeyAction::Count:            break;
         }
         return "";
@@ -315,18 +415,84 @@ namespace GameSettings
         return "NONE";
     }
 
+    inline std::string mouseButtonLabel(sf::Mouse::Button button)
+    {
+        switch (button)
+        {
+            case sf::Mouse::Button::Left:   return "MOUSE L";
+            case sf::Mouse::Button::Right:  return "MOUSE R";
+            case sf::Mouse::Button::Middle: return "MOUSE M";
+            case sf::Mouse::Button::Extra1: return "MOUSE 4";
+            case sf::Mouse::Button::Extra2: return "MOUSE 5";
+        }
+        return "MOUSE";
+    }
+
+    inline std::string bindingLabel(const InputBinding& binding)
+    {
+        if (binding.kind == InputKind::Keyboard)
+            return keyLabel(binding.key);
+        if (binding.kind == InputKind::Mouse)
+            return mouseButtonLabel(binding.mouseButton);
+        return "---";
+    }
+
+    inline std::string serializeBinding(const InputBinding& binding)
+    {
+        if (binding.kind == InputKind::Keyboard && binding.key != sf::Keyboard::Key::Unknown)
+            return "K:" + std::to_string(static_cast<int>(binding.key));
+        if (binding.kind == InputKind::Mouse)
+            return "M:" + std::to_string(static_cast<int>(binding.mouseButton));
+        return "N";
+    }
+
+    inline InputBinding parseBindingToken(const std::string& token)
+    {
+        if (token.size() >= 3 && token[1] == ':')
+        {
+            try
+            {
+                const int code = std::stoi(token.substr(2));
+                if (token[0] == 'K')
+                {
+                    if (code < 0 || code >= static_cast<int>(sf::Keyboard::KeyCount))
+                        return InputBinding::none();
+                    const auto key = static_cast<sf::Keyboard::Key>(code);
+                    if (key == sf::Keyboard::Key::Unknown || key == sf::Keyboard::Key::Escape)
+                        return InputBinding::none();
+                    return InputBinding::fromKey(key);
+                }
+                if (token[0] == 'M')
+                {
+                    if (code == static_cast<int>(sf::Mouse::Button::Left)
+                        || code == static_cast<int>(sf::Mouse::Button::Right))
+                    {
+                        return InputBinding::fromMouse(static_cast<sf::Mouse::Button>(code));
+                    }
+                    return InputBinding::none();
+                }
+            }
+            catch (...)
+            {
+                return InputBinding::none();
+            }
+        }
+        return InputBinding::none();
+    }
+
     inline void saveKeyConfig()
     {
         std::ofstream file(AssetManager::getConfigPath("key_config.cfg"), std::ios::trunc);
         if (!file.is_open())
             return;
 
+        file << "version 2\n";
         for (std::size_t i = 0; i < keyActionCount; ++i)
         {
             const auto action = static_cast<KeyAction>(i);
             file << actionId(action);
             for (std::size_t s = 0; s < keySlotsPerAction; ++s)
-                file << ' ' << static_cast<int>(keyBindings[i][s]);
+                file << ' ' << serializeBinding(keyBindings[i][s]);
             file << '\n';
         }
     }
@@ -362,6 +528,14 @@ namespace GameSettings
             return;
 
         resetKeyBindings();
+        std::string firstLine;
+        if (!std::getline(file, firstLine))
+            return;
+
+        // Ignore legacy v1 configs so updated defaults (Left/Right rotate, Free Camera) take effect cleanly.
+        if (firstLine != "version 2")
+            return;
+
         std::string line;
         while (std::getline(file, line))
         {
@@ -369,38 +543,24 @@ namespace GameSettings
                 continue;
             std::istringstream stream(line);
             std::string id;
-            int rawPrimary = -1;
-            if (!(stream >> id >> rawPrimary))
+            std::string primaryToken;
+            if (!(stream >> id >> primaryToken))
                 continue;
 
-            int rawSecondary = static_cast<int>(sf::Keyboard::Key::Unknown);
-            const bool hasSecondary = static_cast<bool>(stream >> rawSecondary);
+            std::string secondaryToken = "N";
+            stream >> secondaryToken;
 
-            const auto parseKey = [](int rawCode) -> sf::Keyboard::Key {
-                if (rawCode < 0 || rawCode >= static_cast<int>(sf::Keyboard::KeyCount))
-                    return sf::Keyboard::Key::Unknown;
-                const auto key = static_cast<sf::Keyboard::Key>(rawCode);
-                return key == sf::Keyboard::Key::Escape ? sf::Keyboard::Key::Unknown : key;
-            };
-
-            const sf::Keyboard::Key primaryKey = parseKey(rawPrimary);
-            const sf::Keyboard::Key secondaryKey = hasSecondary
-                ? parseKey(rawSecondary)
-                : sf::Keyboard::Key::Unknown;
+            const InputBinding primaryBinding = parseBindingToken(primaryToken);
+            const InputBinding secondaryBinding = parseBindingToken(secondaryToken);
 
             for (std::size_t i = 0; i < keyActionCount; ++i)
             {
                 const auto action = static_cast<KeyAction>(i);
                 if (actionId(action) == id)
                 {
-                    if (primaryKey != sf::Keyboard::Key::Unknown)
-                        setKey(action, primaryKey, 0);
-                    if (hasSecondary)
-                        setKey(action, secondaryKey, 1);
-                    else if (action == KeyAction::Jump && primaryKey != sf::Keyboard::Key::Space)
-                        setKey(action, sf::Keyboard::Key::Space, 1);
-                    else
-                        setKey(action, sf::Keyboard::Key::Unknown, 1);
+                    if (!primaryBinding.isNone())
+                        setBinding(action, primaryBinding, 0);
+                    setBinding(action, secondaryBinding, 1);
                     break;
                 }
             }

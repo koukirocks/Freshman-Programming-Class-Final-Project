@@ -464,8 +464,8 @@ void LevelRenderer::initBackground()
     std::uniform_int_distribution<int> distAlpha(90, 215);
 
     stars.clear();
-    stars.reserve(72);
-    for (int i = 0; i < 72; ++i)
+    stars.reserve(108);
+    for (int i = 0; i < 108; ++i)
     {
         stars.push_back(Star{
             distX(rng),
@@ -483,8 +483,8 @@ void LevelRenderer::initBackground()
     std::uniform_real_distribution<float> moteRadius(1.5f, 3.2f);
 
     ambientMotes.clear();
-    ambientMotes.reserve(42);
-    for (int i = 0; i < 42; ++i)
+    ambientMotes.reserve(64);
+    for (int i = 0; i < 64; ++i)
     {
         ambientMotes.push_back(AmbientMote{
             {distX(rng), distY(rng)},
@@ -504,6 +504,7 @@ void LevelRenderer::reset(const Player& player)
     playerTiltDegrees = 0.f;
     wasOnGround = player.getIsOnGround();
     wasDead = false;
+    prevUpSpeed = player.getUpSpeed();
     runDustTimer = 0.f;
     emberTimer = 0.f;
     sparkleTimer = 0.f;
@@ -596,8 +597,8 @@ void LevelRenderer::update(
         const bool onGround = player.getIsOnGround();
         const float upSpeed = player.getUpSpeed();
 
-        // Jump takeoff stretch + dust
-        if (wasOnGround && !onGround && upSpeed > 100.f)
+        // Jump takeoff stretch + dust (includes coyote-time jumps)
+        if (!onGround && upSpeed > 100.f && (wasOnGround || prevUpSpeed <= 100.f))
         {
             playerScale = {0.78f, 1.26f};
             spawnBurst(
@@ -669,6 +670,7 @@ void LevelRenderer::update(
         }
 
         wasOnGround = onGround;
+        prevUpSpeed = upSpeed;
 
         // Smooth squash-and-stretch recovery & slight run tilt
         const float recover = 1.f - std::exp(-16.f * stepDt);

@@ -4,7 +4,7 @@
 
 Game::Game()
     : window(
-        sf::VideoMode({1280, 720}),
+        sf::VideoMode({1920, 1080}),
         "3D Flatformer",
         sf::Style::Titlebar | sf::Style::Close | sf::Style::Resize
     ),

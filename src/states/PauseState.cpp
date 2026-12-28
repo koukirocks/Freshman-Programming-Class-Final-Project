@@ -1,6 +1,7 @@
 #include "states/PauseState.hpp"
 #include "states/LevelState.hpp"
 
+#include "LevelProgress.hpp"
 #include "UIStyle.hpp"
 #include "UITheme.hpp"
 
@@ -8,22 +9,22 @@
 
 PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequests)
     : State(assets, stateRequests),
-      text(UITheme::makeText(assets, "PAUSED", 40, UITheme::text)),
-      hintText(UITheme::makeText(assets, "PRESS ESC TO RESUME", 14, UITheme::mutedText))
+      text(UITheme::makeText(assets, "PAUSED", 60, UITheme::text)),
+      hintText(UITheme::makeText(assets, "PRESS ESC TO RESUME", 21, UITheme::mutedText))
 {
-    UITheme::centerText(text, {640.f, 166.f});
-    UITheme::centerText(hintText, {640.f, 558.f});
-    panel = UITheme::makePanel({420.f, 114.f}, {440.f, 492.f});
+    UITheme::centerText(text, {960.f, 249.f});
+    UITheme::centerText(hintText, {960.f, 837.f});
+    panel = UITheme::makePanel({630.f, 171.f}, {660.f, 738.f});
 
     Button resumeButton(
         sf::RectangleShape(),
         UITheme::accentHover,
         UITheme::accent,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESUME", 24),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESUME", 36),
         assets
     );
-    resumeButton.setPosition({640.f, 254.f});
-    resumeButton.setSize({260.f, 54.f});
+    resumeButton.setPosition({960.f, 381.f});
+    resumeButton.setSize({390.f, 81.f});
     resumeButton.setTextColor(UITheme::buttonText);
     buttons.push_back(resumeButton);
 
@@ -31,11 +32,11 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::RectangleShape(),
         UITheme::secondaryButtonHover,
         UITheme::secondaryButton,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 20),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 30),
         assets
     );
-    settingsButton.setPosition({640.f, 328.f});
-    settingsButton.setSize({260.f, 52.f});
+    settingsButton.setPosition({960.f, 492.f});
+    settingsButton.setSize({390.f, 78.f});
     settingsButton.setSecondaryStyle();
     buttons.push_back(settingsButton);
 
@@ -43,11 +44,11 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::RectangleShape(),
         UITheme::secondaryButtonHover,
         UITheme::secondaryButton,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "LEVEL SELECT", 20),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "LEVEL SELECT", 30),
         assets
     );
-    levelSelectButton.setPosition({640.f, 402.f});
-    levelSelectButton.setSize({260.f, 52.f});
+    levelSelectButton.setPosition({960.f, 603.f});
+    levelSelectButton.setSize({390.f, 78.f});
     levelSelectButton.setSecondaryStyle();
     buttons.push_back(levelSelectButton);
 
@@ -55,11 +56,11 @@ PauseState::PauseState(AssetManager& assets, std::queue<StateRequest>& stateRequ
         sf::RectangleShape(),
         UITheme::secondaryButtonHover,
         UITheme::secondaryButton,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 20),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 30),
         assets
     );
-    mainMenuButton.setPosition({640.f, 476.f});
-    mainMenuButton.setSize({260.f, 52.f});
+    mainMenuButton.setPosition({960.f, 714.f});
+    mainMenuButton.setSize({390.f, 78.f});
     mainMenuButton.setSecondaryStyle();
     buttons.push_back(mainMenuButton);
 
@@ -95,6 +96,7 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         {
             assets.playSound("assets/sounds/ui_back.wav", 82.f);
             LevelState::clearInstructionHistory();
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::LevelSelect));
@@ -103,6 +105,7 @@ void PauseState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
         {
             assets.playSound("assets/sounds/ui_back.wav", 82.f);
             LevelState::clearInstructionHistory();
+            LevelProgress::resetCurrentLevelDeaths();
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Pop, StateID::Null));
             stateRequests.push(StateRequest(StateRequest::Type::Push, StateID::Menu));
@@ -133,8 +136,8 @@ void PauseState::update(float dt, sf::RenderWindow& window)
 void PauseState::render(sf::RenderWindow& window)
 {
     window.draw(BG);
-    UIStyle::drawPanel(window, {{420.f, 114.f}, {440.f, 492.f}});
-    UIStyle::drawDivider(window, 640.f, 202.f, 300.f);
+    UIStyle::drawPanel(window, {{630.f, 171.f}, {660.f, 738.f}});
+    UIStyle::drawDivider(window, 960.f, 303.f, 450.f);
     UIStyle::drawTextWithShadow(window, text);
     for (auto& button : buttons)
         button.render(window);

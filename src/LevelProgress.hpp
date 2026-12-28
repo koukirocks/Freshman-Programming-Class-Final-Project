@@ -16,7 +16,32 @@ namespace LevelProgress
 
     inline std::unordered_map<int, int> bestStars;
     inline std::unordered_map<int, float> bestTimes;
+    inline std::unordered_map<int, int> levelDeaths;
     inline std::unordered_set<int> clearedLevels;
+    inline int currentLevelDeaths = 0;
+
+    inline void recordDeath(int levelIndex = -1)
+    {
+        ++currentLevelDeaths;
+        if (levelIndex >= 0)
+            ++levelDeaths[levelIndex];
+    }
+
+    inline void resetCurrentLevelDeaths()
+    {
+        currentLevelDeaths = 0;
+    }
+
+    inline int getCurrentLevelDeaths()
+    {
+        return currentLevelDeaths;
+    }
+
+    inline int getLevelDeaths(int levelIndex)
+    {
+        const auto result = levelDeaths.find(levelIndex);
+        return result == levelDeaths.end() ? 0 : result->second;
+    }
 
     inline void markCleared(int levelIndex)
     {

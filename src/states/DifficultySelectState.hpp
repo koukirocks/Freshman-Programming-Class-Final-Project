@@ -13,10 +13,22 @@
 class DifficultySelectState : public State
 {
 private:
+    enum class Page
+    {
+        Reminder,
+        Difficulty
+    };
+
+    Page currentPage = Page::Reminder;
     UIStyle::AmbientBackdrop backdrop;
     sf::Text titleText;
     sf::Text subtitleText;
     sf::Text escHintText;
+
+    sf::Text reminderTitleText;
+    sf::Text reminderHeadlineText;
+    sf::Text reminderBodyText;
+    Button reminderContinueButton;
 
     GameSettings::Difficulty selectedDifficulty;
     std::vector<Button> cardButtons;

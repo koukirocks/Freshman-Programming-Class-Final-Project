@@ -54,6 +54,8 @@ void StateStack::update(float dt,sf::RenderWindow& window)
         {
             case StateRequest::Type::Pop: {
                 pop();
+                if (!states.empty())
+                    states.back()->onResume();
                 break;
             }
             case StateRequest::Type::Push: {

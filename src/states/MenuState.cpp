@@ -14,13 +14,13 @@ namespace
 {
     void drawSliceCubeEmblem(sf::RenderTarget& target, sf::Vector2f center, float time)
     {
-        const float bob = std::sin(time * 2.2f) * 3.f;
+        const float bob = std::sin(time * 2.2f) * 4.5f;
         const sf::Vector2f c{center.x, center.y + bob};
 
         sf::VertexArray cube(sf::PrimitiveType::Triangles);
-        const float rx = 28.f;
-        const float ry = 14.f;
-        const float h = 28.f;
+        const float rx = 42.f;
+        const float ry = 21.f;
+        const float h = 42.f;
 
         const sf::Vector2f top{c.x, c.y - ry - h * 0.5f};
         const sf::Vector2f left{c.x - rx, c.y - h * 0.5f};
@@ -60,10 +60,10 @@ namespace
 
         // Glowing cyan vertical slice plane cutting diagonally through cube
         const sf::Color sliceCol(128, 238, 255, 220);
-        const sf::Vector2f s0{c.x - 16.f, top.y - 4.f};
-        const sf::Vector2f s1{c.x + 16.f, top.y + 4.f};
-        const sf::Vector2f s2{c.x + 16.f, frontBot.y + 4.f};
-        const sf::Vector2f s3{c.x - 16.f, frontBot.y - 4.f};
+        const sf::Vector2f s0{c.x - 24.f, top.y - 6.f};
+        const sf::Vector2f s1{c.x + 24.f, top.y + 6.f};
+        const sf::Vector2f s2{c.x + 24.f, frontBot.y + 6.f};
+        const sf::Vector2f s3{c.x - 24.f, frontBot.y - 6.f};
 
         cube.append(sf::Vertex{s0, sf::Color(76, 201, 240, 45), {}});
         cube.append(sf::Vertex{s1, sf::Color(76, 201, 240, 45), {}});
@@ -73,12 +73,12 @@ namespace
         cube.append(sf::Vertex{s3, sf::Color(76, 201, 240, 110), {}});
 
         // Slice laser rim
-        cube.append(sf::Vertex{{c.x - 2.f, top.y + 3.f}, sliceCol, {}});
-        cube.append(sf::Vertex{{c.x + 2.f, top.y + 3.f}, sliceCol, {}});
-        cube.append(sf::Vertex{{c.x + 2.f, frontBot.y - 2.f}, sliceCol, {}});
-        cube.append(sf::Vertex{{c.x - 2.f, top.y + 3.f}, sliceCol, {}});
-        cube.append(sf::Vertex{{c.x + 2.f, frontBot.y - 2.f}, sliceCol, {}});
-        cube.append(sf::Vertex{{c.x - 2.f, frontBot.y - 2.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x - 3.f, top.y + 4.5f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 3.f, top.y + 4.5f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 3.f, frontBot.y - 3.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x - 3.f, top.y + 4.5f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x + 3.f, frontBot.y - 3.f}, sliceCol, {}});
+        cube.append(sf::Vertex{{c.x - 3.f, frontBot.y - 3.f}, sliceCol, {}});
 
         target.draw(cube);
     }
@@ -101,42 +101,42 @@ MenuState::MenuState(AssetManager& assets, std::queue<StateRequest>& stateReques
         UITheme::accentHover,
         UITheme::accent,
         [&] {
-            sf::Text t(assets.getFont("assets/fonts/NotoSansSC.ttf"), "PLAY", 30);
+            sf::Text t(assets.getFont("assets/fonts/NotoSansSC.ttf"), "PLAY", 45);
             t.setFillColor(UITheme::buttonText);
             return t;
         }(),
         assets
     );
-    playButton.setPosition({640.f, 410.f});
-    playButton.setSize({290.f, 58.f});
+    playButton.setPosition({960.f, 615.f});
+    playButton.setSize({435.f, 87.f});
     buttons.push_back(playButton);
 
     Button settingsButton(
         sf::RectangleShape(),
         UITheme::secondaryButtonHover,
         UITheme::secondaryButton,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 22),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "SETTINGS", 33),
         assets
     );
-    settingsButton.setPosition({640.f, 488.f});
-    settingsButton.setSize({290.f, 50.f});
+    settingsButton.setPosition({960.f, 732.f});
+    settingsButton.setSize({435.f, 75.f});
     settingsButton.setSecondaryStyle();
     buttons.push_back(settingsButton);
 
-    sf::Text title = UITheme::makeText(assets, "3D Flatformer", 50, UITheme::text);
-    UITheme::centerText(title, {640.f, 258.f});
+    sf::Text title = UITheme::makeText(assets, "3D Flatformer", 75, UITheme::text);
+    UITheme::centerText(title, {960.f, 387.f});
     texts.push_back(title);
 
     sf::Text subtitle = UITheme::makeText(
         assets,
         "solve the puzzle and find the path",
-        16,
+        24,
         UITheme::accent
     );
-    UITheme::centerText(subtitle, {640.f, 304.f});
+    UITheme::centerText(subtitle, {960.f, 456.f});
     texts.push_back(subtitle);
 
-    panel = UITheme::makePanel({340.f, 128.f}, {600.f, 434.f});
+    panel = UITheme::makePanel({510.f, 192.f}, {900.f, 651.f});
     assets.playMusic("assets/sounds/bgm_menu.wav", 52.f, 1.f);
 }
 
@@ -206,9 +206,9 @@ void MenuState::render(sf::RenderWindow& window)
 
     backdrop.renderParticlesOnly(window, Display::virtualResolution);
 
-    UIStyle::drawPanel(window, {{340.f, 128.f}, {600.f, 434.f}});
-    drawSliceCubeEmblem(window, {640.f, 186.f}, elapsed);
-    UIStyle::drawDivider(window, 640.f, 338.f, 420.f);
+    UIStyle::drawPanel(window, {{510.f, 192.f}, {900.f, 651.f}});
+    drawSliceCubeEmblem(window, {960.f, 279.f}, elapsed);
+    UIStyle::drawDivider(window, 960.f, 507.f, 630.f);
 
     for (auto& button : buttons)
         button.render(window);

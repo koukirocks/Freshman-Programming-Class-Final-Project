@@ -16,9 +16,15 @@
 #include <sstream>
 #include <stdexcept>
 
-constexpr float edgeMargin = 100.f; // pixels from the window edge before the world starts scrolling
-constexpr float cameraMoveSpeed = 500.f;
-constexpr float cameraFollowResponsiveness = 12.f;
+constexpr float freeCameraPanSpeed = 1140.f;
+constexpr float freeCameraFastPanSpeed = 1920.f;
+constexpr float cameraLookAheadDistance = 120.f;
+constexpr float cameraTurnCommitDelay = 0.28f;
+constexpr float cameraLookAheadResponsiveness = 3.2f;
+constexpr float cameraLookAheadMaxSpeed = 240.f;
+constexpr float cameraVerticalOffset = 210.f;
+constexpr float cameraFollowResponsiveness = 11.f;
+constexpr float cameraVerticalResponsiveness = 9.f;
 constexpr float platformSpeedUpMultiplier = 3.f;
 
 namespace
@@ -51,14 +57,14 @@ namespace
     sf::ConvexShape makeAngleIndicator()
     {
         sf::ConvexShape result(7);
-        result.setPoint(0, {0.f, 1.5f});
-        result.setPoint(1, {21.f, 1.5f});
-        result.setPoint(2, {21.f, 0.f});
-        result.setPoint(3, {29.f, 3.5f});
-        result.setPoint(4, {21.f, 7.f});
-        result.setPoint(5, {21.f, 5.5f});
-        result.setPoint(6, {0.f, 5.5f});
-        result.setOrigin({0.f, 3.5f});
+        result.setPoint(0, {0.f, 2.25f});
+        result.setPoint(1, {31.5f, 2.25f});
+        result.setPoint(2, {31.5f, 0.f});
+        result.setPoint(3, {43.5f, 5.25f});
+        result.setPoint(4, {31.5f, 10.5f});
+        result.setPoint(5, {31.5f, 8.25f});
+        result.setPoint(6, {0.f, 8.25f});
+        result.setOrigin({0.f, 5.25f});
         result.setFillColor(UITheme::accentHover);
         return result;
     }
@@ -70,7 +76,7 @@ namespace
         ring.setPosition(center);
         ring.setFillColor(sf::Color(8, 17, 32, 220));
         ring.setOutlineColor(sf::Color(76, 201, 240, 145));
-        ring.setOutlineThickness(1.5f);
+        ring.setOutlineThickness(2.f);
         target.draw(ring);
 
         sf::VertexArray ticks(sf::PrimitiveType::Triangles);
@@ -85,14 +91,14 @@ namespace
             ticks.append(sf::Vertex{{x, y + h}, tickCol, {}});
         };
 
-        addRect(center.x - 1.f, center.y - radius + 2.f, 2.f, 5.f);
-        addRect(center.x - 1.f, center.y + radius - 7.f, 2.f, 5.f);
-        addRect(center.x - radius + 2.f, center.y - 1.f, 5.f, 2.f);
-        addRect(center.x + radius - 7.f, center.y - 1.f, 5.f, 2.f);
+        addRect(center.x - 1.5f, center.y - radius + 3.f, 3.f, 7.5f);
+        addRect(center.x - 1.5f, center.y + radius - 10.5f, 3.f, 7.5f);
+        addRect(center.x - radius + 3.f, center.y - 1.5f, 7.5f, 3.f);
+        addRect(center.x + radius - 10.5f, center.y - 1.5f, 7.5f, 3.f);
         target.draw(ticks);
 
-        sf::CircleShape hub(3.5f);
-        hub.setOrigin({3.5f, 3.5f});
+        sf::CircleShape hub(5.25f);
+        hub.setOrigin({5.25f, 5.25f});
         hub.setPosition(center);
         hub.setFillColor(UITheme::text);
         target.draw(hub);
@@ -230,11 +236,11 @@ namespace
             full.setFillColor(bladeColor);
             target.draw(full);
             // Subtle center energy seam
-            const float slant = 140.f;
+            const float slant = 210.f;
             sf::VertexArray line(sf::PrimitiveType::Triangles);
             const sf::Vector2f top{W * 0.5f + slant, 0.f};
             const sf::Vector2f bot{W * 0.5f - slant, H};
-            const sf::Vector2f n{2.f, 0.f};
+            const sf::Vector2f n{3.f, 0.f};
             const sf::Color glowCol(edgeColor.r, edgeColor.g, edgeColor.b, 150);
             line.append(sf::Vertex{top - n, glowCol, {}});
             line.append(sf::Vertex{top + n, glowCol, {}});
@@ -246,9 +252,9 @@ namespace
             return;
         }
 
-        const float slant = 140.f;
-        const float off = (1.f - progress) * (W * 0.5f + slant + 24.f);
-        const float farPad = 260.f;
+        const float slant = 210.f;
+        const float off = (1.f - progress) * (W * 0.5f + slant + 36.f);
+        const float farPad = 390.f;
 
         const sf::Vector2f leftTop{W * 0.5f + slant - off, 0.f};
         const sf::Vector2f leftBot{W * 0.5f - slant - off, H};
@@ -273,10 +279,10 @@ namespace
         // Glowing leading edge strips
         const sf::Color outerGlow(edgeColor.r, edgeColor.g, edgeColor.b, 85);
         const sf::Color coreGlow(edgeColor.r, edgeColor.g, edgeColor.b, 235);
-        addQuad(leftTop - sf::Vector2f{16.f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{16.f, 0.f}, outerGlow);
-        addQuad(leftTop - sf::Vector2f{3.f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{3.f, 0.f}, coreGlow);
-        addQuad(rightTop, rightTop + sf::Vector2f{16.f, 0.f}, rightBot + sf::Vector2f{16.f, 0.f}, rightBot, outerGlow);
-        addQuad(rightTop, rightTop + sf::Vector2f{3.f, 0.f}, rightBot + sf::Vector2f{3.f, 0.f}, rightBot, coreGlow);
+        addQuad(leftTop - sf::Vector2f{24.f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{24.f, 0.f}, outerGlow);
+        addQuad(leftTop - sf::Vector2f{4.5f, 0.f}, leftTop, leftBot, leftBot - sf::Vector2f{4.5f, 0.f}, coreGlow);
+        addQuad(rightTop, rightTop + sf::Vector2f{24.f, 0.f}, rightBot + sf::Vector2f{24.f, 0.f}, rightBot, outerGlow);
+        addQuad(rightTop, rightTop + sf::Vector2f{4.5f, 0.f}, rightBot + sf::Vector2f{4.5f, 0.f}, rightBot, coreGlow);
 
         target.draw(verts);
     }
@@ -371,22 +377,22 @@ namespace
             return;
 
         const bool fullMode = (GameSettings::minimapMode == GameSettings::MinimapMode::Full);
-        const sf::FloatRect panelBounds{{1054.f, 24.f}, {202.f, 212.f}};
-        const sf::FloatRect innerBounds{{1064.f, 52.f}, {182.f, 174.f}};
+        const sf::FloatRect panelBounds{{1581.f, 36.f}, {303.f, 318.f}};
+        const sf::FloatRect innerBounds{{1596.f, 78.f}, {273.f, 261.f}};
         const sf::Vector2f center{
             innerBounds.position.x + innerBounds.size.x * 0.5f,
             innerBounds.position.y + innerBounds.size.y * 0.5f
         };
 
         UIStyle::drawPanel(target, panelBounds);
-        caption.setPosition({1068.f, 31.f});
+        caption.setPosition({1602.f, 46.5f});
         UIStyle::drawTextWithShadow(target, caption);
 
         modeText.setString(fullMode ? "FULL" : "TERRAIN");
         modeText.setFillColor(fullMode ? sf::Color(88, 218, 180) : UITheme::accent);
         const sf::FloatRect modeBounds = modeText.getLocalBounds();
         modeText.setOrigin({modeBounds.position.x + modeBounds.size.x, modeBounds.position.y});
-        modeText.setPosition({1242.f, 33.f});
+        modeText.setPosition({1863.f, 49.5f});
         UIStyle::drawTextWithShadow(target, modeText);
 
         sf::VertexArray bgVerts(sf::PrimitiveType::Triangles);
@@ -547,10 +553,23 @@ namespace
 
         sf::VertexArray finishVerts(sf::PrimitiveType::Triangles);
         sf::VertexArray finishBorders(sf::PrimitiveType::Triangles);
+        bool finishVisibleInMinimap = false;
+        const sf::Vector3f finishPos = finishCube.getPosition();
+        const sf::Vector3f finishSize = finishCube.getSize();
+        const sf::Vector3f finishCenter = finishPos + finishSize * 0.5f;
         {
-            const sf::Vector3f pos = finishCube.getPosition();
-            const sf::Vector3f size = finishCube.getSize();
-            if (pos.z <= playerTop + 180.f && pos.z + size.z >= playerBottom - 260.f)
+            const std::vector<sf::Vector2f> finishQuad = {
+                toRadar(finishPos.x, finishPos.y),
+                toRadar(finishPos.x + finishSize.x, finishPos.y),
+                toRadar(finishPos.x + finishSize.x, finishPos.y + finishSize.y),
+                toRadar(finishPos.x, finishPos.y + finishSize.y)
+            };
+            const std::vector<sf::Vector2f> clippedFinish = clipPolygonToRect(finishQuad, innerBounds);
+            const bool finishInZRange =
+                finishPos.z <= playerTop + 180.f && finishPos.z + finishSize.z >= playerBottom - 260.f;
+            finishVisibleInMinimap = finishInZRange && !clippedFinish.empty();
+
+            if (finishInZRange)
             {
                 if (fullMode)
                 {
@@ -589,14 +608,14 @@ namespace
             playerVerts,
             {innerBounds.position.x, center.y},
             {innerBounds.position.x + innerBounds.size.x, center.y},
-            1.5f,
+            2.f,
             sf::Color(110, 232, 255, 145)
         );
 
         // Player 80-unit body segment pointing straight right along the slice plane
-        const float bodyLen = std::max(4.f, pSize.x * scale);
+        const float bodyLen = std::max(6.f, pSize.x * scale);
         const sf::Vector2f bodyEnd{center.x + bodyLen, center.y};
-        appendRadarSegment(playerVerts, center, bodyEnd, 3.5f, sf::Color(255, 120, 165));
+        appendRadarSegment(playerVerts, center, bodyEnd, 5.f, sf::Color(255, 120, 165));
         target.draw(playerVerts);
 
         // Optional rotation sweep circle on radar
@@ -609,30 +628,41 @@ namespace
             sweep.setPosition(center);
             sweep.setFillColor(blocked ? sf::Color(255, 96, 84, 30) : sf::Color(76, 201, 240, 20));
             sweep.setOutlineColor(blocked ? sf::Color(255, 112, 92, 220) : sf::Color(110, 232, 255, 165));
-            sweep.setOutlineThickness(1.5f);
+            sweep.setOutlineThickness(2.f);
             target.draw(sweep);
         }
 
-        sf::CircleShape pivot(3.f);
-        pivot.setOrigin({3.f, 3.f});
+        sf::CircleShape pivot(4.5f);
+        pivot.setOrigin({4.5f, 4.5f});
         pivot.setPosition(center);
         pivot.setFillColor(sf::Color::White);
         target.draw(pivot);
 
-        // Crisp world-North (+Y) marker on the radar border for global orientation
-        const sf::Vector2f northDir{sinA, -cosA};
-        const float maxRx = innerBounds.size.x * 0.5f - 5.f;
-        const float maxRy = innerBounds.size.y * 0.5f - 5.f;
-        const float tx = std::abs(northDir.x) > 1e-4f ? maxRx / std::abs(northDir.x) : 1e6f;
-        const float ty = std::abs(northDir.y) > 1e-4f ? maxRy / std::abs(northDir.y) : 1e6f;
-        const sf::Vector2f northPos = center + northDir * std::min(tx, ty);
-        sf::CircleShape northDot(3.f);
-        northDot.setOrigin({3.f, 3.f});
-        northDot.setPosition(northPos);
-        northDot.setFillColor(UITheme::gold);
-        northDot.setOutlineColor(sf::Color(6, 13, 26));
-        northDot.setOutlineThickness(1.f);
-        target.draw(northDot);
+        // Yellow beacon dot on the radar border pointing toward the finish when the end is outside the minimap
+        if (!finishVisibleInMinimap)
+        {
+            const float dx = finishCenter.x - pPos.x;
+            const float dy = finishCenter.y - pPos.y;
+            const float u = dx * cosA + dy * sinA;
+            const float v = -dx * sinA + dy * cosA;
+            const float len = std::hypot(u, v);
+            if (len > 1e-3f)
+            {
+                const sf::Vector2f finishDir{u / len, -v / len};
+                const float maxRx = innerBounds.size.x * 0.5f - 7.5f;
+                const float maxRy = innerBounds.size.y * 0.5f - 7.5f;
+                const float tx = std::abs(finishDir.x) > 1e-4f ? maxRx / std::abs(finishDir.x) : 1e6f;
+                const float ty = std::abs(finishDir.y) > 1e-4f ? maxRy / std::abs(finishDir.y) : 1e6f;
+                const sf::Vector2f finishDotPos = center + finishDir * std::min(tx, ty);
+                sf::CircleShape finishDot(5.25f);
+                finishDot.setOrigin({5.25f, 5.25f});
+                finishDot.setPosition(finishDotPos);
+                finishDot.setFillColor(UITheme::gold);
+                finishDot.setOutlineColor(sf::Color(6, 13, 26));
+                finishDot.setOutlineThickness(1.5f);
+                target.draw(finishDot);
+            }
+        }
 
         // Crisp inner radar border
         sf::VertexArray frameVerts(sf::PrimitiveType::Triangles);
@@ -745,19 +775,29 @@ fastRestart(false),
 shakeOnDeath(false),
 deathElapsed(0.f),
 fadeInElapsed(0.f),
-cameraFollowPending(false),
-cameraPanned(false),
+freeCameraMode(false),
+draggingFreeCamera(false),
+freeCameraLastMouse{0.f, 0.f},
+ignoreHeldLeftMouse(sf::Mouse::isButtonPressed(sf::Mouse::Button::Left)),
+ignoreHeldRightMouse(sf::Mouse::isButtonPressed(sf::Mouse::Button::Right)),
+cameraFacingSign(1.f),
+oppositeHoldTime(0.f),
+lookAheadOffset(cameraLookAheadDistance),
+verticalAnchorZ(0.f),
 levelTime(0.f),
 earnedStars(0),
-timerPanel(UITheme::makePanel({24.f, 24.f}, {200.f, 70.f})),
-timerCaption(UITheme::makeText(assets, "TIME", 12, UITheme::accent)),
-timerText(UITheme::makeText(assets, "00:00.00", 26, UITheme::text)),
-anglePanel(UITheme::makePanel({240.f, 24.f}, {204.f, 102.f})),
-angleText(UITheme::makeText(assets, "ANGLE  0.0 deg", 14, UITheme::text)),
+timerPanel(UITheme::makePanel({36.f, 36.f}, {300.f, 105.f})),
+timerCaption(UITheme::makeText(assets, "TIME", 18, UITheme::accent)),
+timerText(UITheme::makeText(assets, "00:00.00", 39, UITheme::text)),
+deathCaption(UITheme::makeText(assets, "DEATHS", 18, UITheme::coral)),
+deathText(UITheme::makeText(assets, "0", 33, UITheme::text)),
+anglePanel(UITheme::makePanel({360.f, 36.f}, {306.f, 153.f})),
+angleText(UITheme::makeText(assets, "ANGLE  0.0 deg", 21, UITheme::text)),
 angleIndicator(makeAngleIndicator()),
-radarCaption(UITheme::makeText(assets, "RADAR", 12, UITheme::accent)),
-radarModeText(UITheme::makeText(assets, "TERRAIN", 11, UITheme::accent)),
-rotationBlockedText(UITheme::makeText(assets, "BLOCKED", 11, UITheme::coral))
+radarCaption(UITheme::makeText(assets, "RADAR", 18, UITheme::accent)),
+radarModeText(UITheme::makeText(assets, "TERRAIN", 16, UITheme::accent)),
+rotationBlockedText(UITheme::makeText(assets, "BLOCKED", 16, UITheme::coral)),
+freeCameraText(UITheme::makeText(assets, "", 20, UITheme::accent))
 {
     const auto levelFiles = getLevelFiles();
     if (levelIndex < 0 || levelIndex >= static_cast<int>(levelFiles.size()))
@@ -793,16 +833,42 @@ LevelState::~LevelState()
     assets.stopAllLoopingSounds();
 }
 
+void LevelState::onResume()
+{
+    ignoreHeldLeftMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Left);
+    ignoreHeldRightMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Right);
+    draggingFreeCamera = false;
+}
+
 void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window)
 {
+    if (!event.has_value())
+        return;
+
     player.processEvent(event,window);
-    if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
+
+    if (const auto* mouseReleased = event->getIf<sf::Event::MouseButtonReleased>())
+    {
+        if (mouseReleased->button == sf::Mouse::Button::Left)
+        {
+            ignoreHeldLeftMouse = false;
+            draggingFreeCamera = false;
+        }
+        else if (mouseReleased->button == sf::Mouse::Button::Right)
+        {
+            ignoreHeldRightMouse = false;
+        }
+    }
+
+    if (!deathPending)
     {
         if (level.allowRestart
-            && GameSettings::matchesAction(GameSettings::KeyAction::Restart, *keyPressed))
+            && GameSettings::matchesAction(GameSettings::KeyAction::Restart, event))
         {
             assets.stopAllLoopingSounds();
             assets.playSound("assets/sounds/restart.wav", 85.f);
+            freeCameraMode = false;
+            draggingFreeCamera = false;
             deathPending = true;
             fastRestart = true;
             shakeOnDeath = false;
@@ -810,8 +876,51 @@ void LevelState::processEvent(const std::optional<sf::Event>& event, sf::RenderW
             restartRequested = true;
             return;
         }
+
+        if (level.allowCameraPan
+            && GameSettings::matchesAction(GameSettings::KeyAction::FreeCamera, event))
+        {
+            freeCameraMode = !freeCameraMode;
+            draggingFreeCamera = false;
+            if (!freeCameraMode)
+            {
+                ignoreHeldLeftMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Left);
+                ignoreHeldRightMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Right);
+            }
+            assets.playSound(
+                freeCameraMode ? "assets/sounds/ui_click.wav" : "assets/sounds/ui_back.wav",
+                80.f
+            );
+            return;
+        }
+    }
+
+    if (freeCameraMode)
+    {
+        if (const auto* mousePressed = event->getIf<sf::Event::MouseButtonPressed>())
+        {
+            if (mousePressed->button == sf::Mouse::Button::Left)
+            {
+                draggingFreeCamera = true;
+                freeCameraLastMouse = Display::mousePosition(window);
+                return;
+            }
+        }
+    }
+
+    if (const auto* keyPressed = event->getIf<sf::Event::KeyPressed>())
+    {
         if (keyPressed->scancode == sf::Keyboard::Scan::Escape)
         {
+            if (freeCameraMode)
+            {
+                freeCameraMode = false;
+                draggingFreeCamera = false;
+                ignoreHeldLeftMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Left);
+                ignoreHeldRightMouse = sf::Mouse::isButtonPressed(sf::Mouse::Button::Right);
+                assets.playSound("assets/sounds/ui_back.wav", 80.f);
+                return;
+            }
             assets.stopAllLoopingSounds();
             assets.playSound("assets/sounds/ui_back.wav", 82.f);
             stateRequests.push(
@@ -842,93 +951,133 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     }
 
     assets.playMusic("assets/sounds/bgm_level.wav", 50.f, 1.f);
+    assets.setMusicDucking(freeCameraMode ? 0.55f : 1.f);
 
     fadeInElapsed += std::max(dt, 0.f);
-    if (instructionsShown)
+    if (instructionsShown && !freeCameraMode)
         levelTime += std::max(dt, 0.f);
 
-    const sf::Vector3f previousPlayerPosition = player.getPosition();
+    if (ignoreHeldLeftMouse && !sf::Mouse::isButtonPressed(sf::Mouse::Button::Left))
+        ignoreHeldLeftMouse = false;
+    if (ignoreHeldRightMouse && !sf::Mouse::isButtonPressed(sf::Mouse::Button::Right))
+        ignoreHeldRightMouse = false;
 
-    // Synchronize moving cubes and player physics across sub-steps so rising
-    // or sliding platforms carry the player without embedding them.
-    const bool speedUpPlatforms =
-        GameSettings::isActionPressed(GameSettings::KeyAction::SpeedUpPlatforms);
-    const float speedMultiplier = speedUpPlatforms ? platformSpeedUpMultiplier : 1.f;
-    for (const auto& cube:cubes)
-    {
-        if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
-            movingCube->setSpeedMultiplier(speedMultiplier);
-    }
+    const bool hasFocus = window.hasFocus();
+    const bool blockLeftMouse = !hasFocus || ignoreHeldLeftMouse;
+    const bool blockRightMouse = !hasFocus || ignoreHeldRightMouse;
 
     const float physicsDt = std::min(std::max(dt, 0.f), Player::maxFrameTime);
-    if (physicsDt > 0.f)
+    if (!freeCameraMode)
     {
-        player.applyControls(physicsDt, cubes, level.allowJump, level.allowRotate);
-
-        const int steps = std::max(
-            1,
-            static_cast<int>(std::ceil((physicsDt * speedMultiplier) / Player::maxSubStepTime))
-        );
-        const float stepDt = physicsDt / static_cast<float>(steps);
-
-        std::vector<Player::MovingCubeStep> movingSteps;
-        movingSteps.reserve(cubes.size());
-        for (int step = 0; step < steps; ++step)
+        // Synchronize moving cubes and player physics across sub-steps so rising
+        // or sliding platforms carry the player without embedding them.
+        const bool speedUpPlatforms = hasFocus
+            && GameSettings::isActionPressed(
+                GameSettings::KeyAction::SpeedUpPlatforms,
+                blockLeftMouse,
+                blockRightMouse
+            );
+        const float speedMultiplier = speedUpPlatforms ? platformSpeedUpMultiplier : 1.f;
+        for (const auto& cube:cubes)
         {
-            movingSteps.clear();
-            for (const auto& cube:cubes)
+            if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
+                movingCube->setSpeedMultiplier(speedMultiplier);
+        }
+
+        if (physicsDt > 0.f)
+        {
+            if (hasFocus)
             {
-                if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
-                    movingSteps.push_back(player.captureMovingCubeStep(*movingCube));
+                player.applyControls(
+                    physicsDt,
+                    cubes,
+                    level.allowJump,
+                    level.allowRotate,
+                    blockLeftMouse,
+                    blockRightMouse,
+                    true
+                );
+            }
+            else
+            {
+                // Ignore controls while window is unfocused.
+                player.applyControls(physicsDt, cubes, false, false, true, true, false);
             }
 
-            for (const auto& cube:cubes)
-                cube->update(stepDt);
-            for (const auto& spike:spikes)
-                spike->update(stepDt);
+            const int steps = std::max(
+                1,
+                static_cast<int>(std::ceil((physicsDt * speedMultiplier) / Player::maxSubStepTime))
+            );
+            const float stepDt = physicsDt / static_cast<float>(steps);
 
-            player.resolveMovingCubes(movingSteps, cubes);
-            player.stepPhysics(stepDt, cubes);
+            std::vector<Player::MovingCubeStep> movingSteps;
+            movingSteps.reserve(cubes.size());
+            for (int step = 0; step < steps; ++step)
+            {
+                movingSteps.clear();
+                for (const auto& cube:cubes)
+                {
+                    if (auto* movingCube = dynamic_cast<MovingCube*>(cube.get()))
+                        movingSteps.push_back(player.captureMovingCubeStep(*movingCube));
+                }
+
+                for (const auto& cube:cubes)
+                    cube->update(stepDt);
+                for (const auto& spike:spikes)
+                    spike->update(stepDt);
+
+                player.resolveMovingCubes(movingSteps, cubes);
+                player.stepPhysics(stepDt, cubes);
+            }
         }
-    }
 
-    for (const auto& spike:spikes)
-    {
-        if (player.hurtboxCollidesWith(*spike))
+        for (const auto& spike:spikes)
+        {
+            if (player.hurtboxCollidesWith(*spike))
+            {
+                assets.setMusicDucking(0.18f);
+                assets.playSound("assets/sounds/death_spike.wav", 90.f);
+                LevelProgress::recordDeath(levelIndex);
+                freeCameraMode = false;
+                draggingFreeCamera = false;
+                deathPending = true;
+                shakeOnDeath = true;
+                deathElapsed = 0.f;
+                levelRenderer.update(dt, player, cubes, spikes, *finishCube, true, true);
+                return;
+            }
+        }
+
+        levelRenderer.update(dt, player, cubes, spikes, *finishCube, false, false);
+
+        if (!restartRequested && player.getPosition().z < -500.f)
         {
             assets.setMusicDucking(0.18f);
-            assets.playSound("assets/sounds/death_spike.wav", 90.f);
+            assets.playSound("assets/sounds/death_fall.wav", 90.f);
+            LevelProgress::recordDeath(levelIndex);
+            freeCameraMode = false;
+            draggingFreeCamera = false;
             deathPending = true;
-            shakeOnDeath = true;
+            shakeOnDeath = false;
             deathElapsed = 0.f;
-            levelRenderer.update(dt, player, cubes, spikes, *finishCube, true, true);
             return;
         }
     }
 
-    levelRenderer.update(dt, player, cubes, spikes, *finishCube, false, false);
-
-    if (!restartRequested && player.getPosition().z < -500.f)
-    {
-        assets.setMusicDucking(0.18f);
-        assets.playSound("assets/sounds/death_fall.wav", 90.f);
-        deathPending = true;
-        shakeOnDeath = false;
-        deathElapsed = 0.f;
-        return;
-    }
-
     if (!cameraInitialized)
     {
-        // Start with the player near the center of the view. The camera must
-        // use the player's position because levels may start away from origin.
-        const sf::Vector2f viewSize = window.getView().getSize();
+        // Start with the player positioned slightly behind screen center so they can see ahead.
         cameraAngle = player.getAngle();
+        cameraFacingSign = 1.f;
+        lookAheadOffset = cameraLookAheadDistance;
+        verticalAnchorZ = player.getPosition().z;
 
+        const sf::Vector2f startForward = forwardAxis(cameraAngle);
+        const float startLead = player.getSize().x * 0.5f + lookAheadOffset;
         cameraPosition = {
-            player.getPosition().x,
-            player.getPosition().y,
-            player.getPosition().z + viewSize.y / 4.f
+            player.getPosition().x + startForward.x * startLead,
+            player.getPosition().y + startForward.y * startLead,
+            verticalAnchorZ + cameraVerticalOffset
         };
         cameraInitialized = true;
     }
@@ -945,18 +1094,8 @@ void LevelState::update(float dt,sf::RenderWindow& window)
 
     const sf::Vector3f playerPosition = player.getPosition();
     const float newAngle = player.getAngle();
-    const bool playerIsMoving =
-        GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft)
-        || GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight)
-        || (level.allowJump && GameSettings::isActionPressed(GameSettings::KeyAction::Jump));
-    const bool cameraIsMoving =
-        level.allowCameraPan
-        && (GameSettings::isActionPressed(GameSettings::KeyAction::CameraLeft)
-            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraRight)
-            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraUp)
-            || GameSettings::isActionPressed(GameSettings::KeyAction::CameraDown));
 
-    // Rotation: keep the player's on-screen position unchanged.
+    // Rotation: keep the player's on-screen horizontal offset unchanged on the turn frame.
     if (std::abs(newAngle - cameraAngle) > 0.0001f)
     {
         const sf::Vector2f oldForward = forwardAxis(cameraAngle);
@@ -970,111 +1109,172 @@ void LevelState::update(float dt,sf::RenderWindow& window)
     }
 
     const sf::Vector2f forward = forwardAxis(cameraAngle);
-
-    // Edge scrolling: if the player is within edgeMargin of a window edge,
-    // move the camera (and so the world) instead of letting the player go further.
     const sf::Vector2f viewSize = window.getView().getSize();
     const sf::Vector2f playerSize = player.getSize();
-
-    // Allowed range for that offset, so the player rectangle stays inside the margins.
-    const float minX = -viewSize.x / 2.f + edgeMargin;
-    const float maxX =  viewSize.x / 2.f - edgeMargin - playerSize.x;
-    const float minY = -viewSize.y / 2.f + edgeMargin;
-    const float maxY =  viewSize.y / 2.f - edgeMargin - playerSize.y;
-
-    const bool playerMoved =
-        std::abs(playerPosition.x - previousPlayerPosition.x) > 1e-4f
-        || std::abs(playerPosition.y - previousPlayerPosition.y) > 1e-4f
-        || std::abs(playerPosition.z - previousPlayerPosition.z) > 1e-4f;
-
-    if (cameraIsMoving)
-    {
-        cameraPanned = true;
-        float horizontalMovement = 0.f;
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraLeft))
-            horizontalMovement -= cameraMoveSpeed * dt;
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraRight))
-            horizontalMovement += cameraMoveSpeed * dt;
-
-        cameraPosition.x += forward.x * horizontalMovement;
-        cameraPosition.y += forward.y * horizontalMovement;
-
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraUp))
-            cameraPosition.z += cameraMoveSpeed * dt;
-        if (GameSettings::isActionPressed(GameSettings::KeyAction::CameraDown))
-            cameraPosition.z -= cameraMoveSpeed * dt;
-    }
-
-    if (playerIsMoving)
-    {
-        cameraPanned = false;
-        cameraFollowPending = true;
-    }
-    else if (playerMoved && !cameraPanned)
-    {
-        cameraFollowPending = true;
-    }
-
-    if (cameraFollowPending)
-    {
-        // Player movement restores the normal camera-follow behavior smoothly.
-        const float currentOffsetX = dot(forward,{playerPosition.x - cameraPosition.x,
-                                                  playerPosition.y - cameraPosition.y});
-        const float currentOffsetY = playerPosition.z - cameraPosition.z;
-        const float followOffsetX = (minX <= maxX)
-            ? std::clamp(currentOffsetX,minX,maxX)
-            : (minX + maxX) / 2.f;
-        const float followOffsetY = (minY <= maxY)
-            ? std::clamp(currentOffsetY,minY,maxY)
-            : (minY + maxY) / 2.f;
-        const float shiftX = currentOffsetX - followOffsetX;
-        const sf::Vector3f targetCameraPosition = cameraPosition
-            + sf::Vector3f(
-                forward.x * shiftX,
-                forward.y * shiftX,
-                currentOffsetY - followOffsetY
-            );
-        const float followAmount = 1.f
-            - std::exp(-cameraFollowResponsiveness * std::max(dt, 0.f));
-        cameraPosition += (targetCameraPosition - cameraPosition) * followAmount;
-
-        const sf::Vector3f remainingOffset(
-            targetCameraPosition.x - cameraPosition.x,
-            targetCameraPosition.y - cameraPosition.y,
-            targetCameraPosition.z - cameraPosition.z
-        );
-        if (std::abs(remainingOffset.x) < 0.1f
-            && std::abs(remainingOffset.y) < 0.1f
-            && std::abs(remainingOffset.z) < 0.1f)
-        {
-            cameraPosition = targetCameraPosition;
-            cameraFollowPending = false;
-        }
-    }
-
-    // Let the camera follow below world z = 0, but stop it after a short fall.
     constexpr float lowestCameraWorldZ = -300.f;
-    cameraPosition.z = std::max(
-        cameraPosition.z,
-        viewSize.y / 2.f + lowestCameraWorldZ
-    );
 
-    // Camera panning may move the player off-screen without killing them.
-    // Death is based on the player's world position instead.
+    if (freeCameraMode)
+    {
+        float panX = 0.f;
+        float panZ = 0.f;
+        if (hasFocus)
+        {
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A)
+                || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)
+                || GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft, blockLeftMouse, blockRightMouse))
+            {
+                panX -= 1.f;
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D)
+                || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)
+                || GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight, blockLeftMouse, blockRightMouse))
+            {
+                panX += 1.f;
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W)
+                || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)
+                || GameSettings::isActionPressed(GameSettings::KeyAction::Jump, blockLeftMouse, blockRightMouse))
+            {
+                panZ += 1.f;
+            }
+            if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S)
+                || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down))
+            {
+                panZ -= 1.f;
+            }
+
+            if (draggingFreeCamera)
+            {
+                if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left))
+                {
+                    const sf::Vector2f currentMouse = Display::mousePosition(window);
+                    const sf::Vector2f mouseDelta = currentMouse - freeCameraLastMouse;
+                    freeCameraLastMouse = currentMouse;
+                    cameraPosition.x -= forward.x * mouseDelta.x;
+                    cameraPosition.y -= forward.y * mouseDelta.x;
+                    cameraPosition.z += mouseDelta.y;
+                }
+                else
+                {
+                    draggingFreeCamera = false;
+                }
+            }
+        }
+
+        const float panSpeed = (hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift)
+            || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift)))
+            ? freeCameraFastPanSpeed
+            : freeCameraPanSpeed;
+
+        if (panX != 0.f || panZ != 0.f)
+        {
+            const float invLen = 1.f / std::hypot(panX, panZ);
+            const float moveStep = panSpeed * std::max(dt, 0.f) * invLen;
+            cameraPosition.x += forward.x * panX * moveStep;
+            cameraPosition.y += forward.y * panX * moveStep;
+            cameraPosition.z += panZ * moveStep;
+        }
+
+        const float playerCenterFwd = forwardPosition(playerPosition, forward) + playerSize.x * 0.5f;
+        const float camFwd = forwardPosition(cameraPosition, forward);
+        const float clampedCamFwd = std::clamp(camFwd, playerCenterFwd - 4000.f, playerCenterFwd + 4000.f);
+        const float fwdCorrection = clampedCamFwd - camFwd;
+        cameraPosition.x += forward.x * fwdCorrection;
+        cameraPosition.y += forward.y * fwdCorrection;
+        cameraPosition.z = std::clamp(cameraPosition.z, -400.f, 4000.f);
+    }
+    else
+    {
+        const bool movingLeft = hasFocus
+            && GameSettings::isActionPressed(GameSettings::KeyAction::MoveLeft, blockLeftMouse, blockRightMouse);
+        const bool movingRight = hasFocus
+            && GameSettings::isActionPressed(GameSettings::KeyAction::MoveRight, blockLeftMouse, blockRightMouse);
+        const int moveDir = (movingRight ? 1 : 0) - (movingLeft ? 1 : 0);
+
+        if (moveDir != 0)
+        {
+            if (moveDir == static_cast<int>(cameraFacingSign))
+            {
+                oppositeHoldTime = 0.f;
+            }
+            else
+            {
+                oppositeHoldTime += physicsDt;
+                if (oppositeHoldTime >= cameraTurnCommitDelay)
+                {
+                    cameraFacingSign = static_cast<float>(moveDir);
+                    oppositeHoldTime = 0.f;
+                }
+            }
+        }
+        else
+        {
+            oppositeHoldTime = 0.f;
+        }
+
+        const float targetLookAhead = cameraFacingSign * cameraLookAheadDistance;
+        const float stepDt = std::max(dt, 0.f);
+        const float rawLookAheadStep = (targetLookAhead - lookAheadOffset)
+            * (1.f - std::exp(-cameraLookAheadResponsiveness * stepDt));
+        const float maxLookAheadStep = cameraLookAheadMaxSpeed * stepDt;
+        lookAheadOffset += std::clamp(rawLookAheadStep, -maxLookAheadStep, maxLookAheadStep);
+
+        const float playerCenterFwd = forwardPosition(playerPosition, forward) + playerSize.x * 0.5f;
+        const float currentCamFwd = forwardPosition(cameraPosition, forward);
+        const float desiredCamFwd = std::clamp(
+            playerCenterFwd + lookAheadOffset,
+            playerCenterFwd - 300.f,
+            playerCenterFwd + 300.f
+        );
+        const float horizBlend = 1.f - std::exp(-cameraFollowResponsiveness * std::max(dt, 0.f));
+        const float nextCamFwd = currentCamFwd + (desiredCamFwd - currentCamFwd) * horizBlend;
+        const float shiftX = nextCamFwd - currentCamFwd;
+        cameraPosition.x += forward.x * shiftX;
+        cameraPosition.y += forward.y * shiftX;
+
+        if (player.getIsOnGround())
+        {
+            verticalAnchorZ = playerPosition.z;
+        }
+        else
+        {
+            if (playerPosition.z > verticalAnchorZ + 82.5f)
+                verticalAnchorZ = playerPosition.z - 82.5f;
+            if (playerPosition.z < verticalAnchorZ - 67.5f)
+                verticalAnchorZ = playerPosition.z + 67.5f;
+        }
+
+        const float fallLookDown = player.getUpSpeed() < -400.f
+            ? std::clamp((player.getUpSpeed() + 400.f) * 0.18f, -135.f, 0.f)
+            : 0.f;
+        const float minCamZ = viewSize.y / 2.f + lowestCameraWorldZ;
+        const float desiredCamZ = std::max(
+            verticalAnchorZ + cameraVerticalOffset + fallLookDown,
+            minCamZ
+        );
+        const float vertBlend = 1.f - std::exp(-cameraVerticalResponsiveness * std::max(dt, 0.f));
+        cameraPosition.z += (desiredCamZ - cameraPosition.z) * vertBlend;
+        cameraPosition.z = std::max(cameraPosition.z, minCamZ);
+    }
+
+    // Death is based on the player's world position instead of screen position.
     constexpr float deathWorldZ = -300.f;
     const bool playerHasFallen =
-        playerPosition.z + playerSize.y < deathWorldZ;
+        !freeCameraMode && (playerPosition.z + playerSize.y < deathWorldZ);
     if (!restartRequested && playerHasFallen)
     {
         assets.setMusicDucking(0.18f);
         assets.playSound("assets/sounds/death_fall.wav", 90.f);
+        LevelProgress::recordDeath(levelIndex);
+        freeCameraMode = false;
+        draggingFreeCamera = false;
         deathPending = true;
         shakeOnDeath = false;
         deathElapsed = 0.f;
         return;
     }
 
-    if (!restartRequested && player.collidesWith(*finishCube))
+    if (!freeCameraMode && !restartRequested && player.collidesWith(*finishCube))
     {
         assets.stopAllLoopingSounds();
         assets.stopMusic();
@@ -1103,7 +1303,7 @@ void LevelState::render(sf::RenderWindow& window)
     if (shakeOnDeath && deathPending)
     {
         const float progress = std::clamp(deathElapsed / deathImpactDelay,0.f,1.f);
-        const float amplitude = 13.f * (1.f - progress);
+        const float amplitude = 19.5f * (1.f - progress);
         shakeOffset = {
             std::sin(deathElapsed * 71.f) * amplitude,
             std::cos(deathElapsed * 83.f) * amplitude
@@ -1132,12 +1332,35 @@ void LevelState::render(sf::RenderWindow& window)
     Display::setView(window,Display::virtualCenter - shakeOffset);
     levelRenderer.renderScreenOverlay(window, shakeOffset);
 
-    UIStyle::drawPanel(window, {{24.f, 24.f}, {200.f, 70.f}});
-    timerCaption.setPosition({42.f, 34.f});
+    UIStyle::drawPanel(window, {{36.f, 36.f}, {300.f, 105.f}});
+    timerCaption.setPosition({63.f, 51.f});
     timerText.setString(formatTime(levelTime));
-    timerText.setPosition({42.f, 50.f});
+    timerText.setPosition({63.f, 75.f});
     UIStyle::drawTextWithShadow(window, timerCaption);
     UIStyle::drawTextWithShadow(window, timerText);
+
+    UIStyle::drawPanel(window, {{36.f, 156.f}, {300.f, 87.f}}, UITheme::coral);
+    deathCaption.setPosition({63.f, 169.5f});
+    deathText.setString(std::to_string(LevelProgress::getCurrentLevelDeaths()));
+    deathText.setPosition({63.f, 193.5f});
+    UIStyle::drawTextWithShadow(window, deathCaption);
+    UIStyle::drawTextWithShadow(window, deathText);
+
+    if (freeCameraMode)
+    {
+        const std::string exitKey = GameSettings::bindingLabel(
+            GameSettings::getBinding(GameSettings::KeyAction::FreeCamera, 0)
+        );
+        freeCameraText.setString(
+            "FREE CAMERA (PAUSED)   |   WASD / ARROWS / DRAG TO PAN   |   " + exitKey + " / ESC TO EXIT"
+        );
+        const sf::FloatRect bannerBounds = freeCameraText.getLocalBounds();
+        const float boxW = std::max(810.f, bannerBounds.size.x + 72.f);
+        const float boxX = 960.f - boxW * 0.5f;
+        UIStyle::drawPanel(window, {{boxX, 984.f}, {boxW, 57.f}}, UITheme::accent);
+        UITheme::centerText(freeCameraText, {960.f, 1011.f});
+        UIStyle::drawTextWithShadow(window, freeCameraText);
+    }
 
     if (GameSettings::showAngleIndicator)
     {
@@ -1145,22 +1368,22 @@ void LevelState::render(sf::RenderWindow& window)
             && player.getRotationBlockedTimer() > 0.f;
         UIStyle::drawPanel(
             window,
-            {{240.f, 24.f}, {204.f, 102.f}},
+            {{360.f, 36.f}, {306.f, 153.f}},
             rotBlocked ? UITheme::coral : UITheme::accent
         );
-        const sf::Vector2f dialCenter{342.f, 64.f};
-        drawCompassReticle(window, dialCenter, 28.f);
+        const sf::Vector2f dialCenter{513.f, 96.f};
+        drawCompassReticle(window, dialCenter, 42.f);
         angleIndicator.setPosition(dialCenter);
         angleIndicator.setRotation(sf::degrees(-playerAngle * 180.f / 3.14159265358979323846f));
         angleIndicator.setFillColor(rotBlocked ? UITheme::coral : UITheme::accentHover);
         window.draw(angleIndicator);
         angleText.setString("ANGLE  " + formatAngle(playerAngle) + " deg");
-        UITheme::centerText(angleText, {342.f, 108.f});
+        UITheme::centerText(angleText, {513.f, 162.f});
         UIStyle::drawTextWithShadow(window, angleText);
 
         if (rotBlocked)
         {
-            UITheme::centerText(rotationBlockedText, {408.f, 40.f});
+            UITheme::centerText(rotationBlockedText, {612.f, 60.f});
             UIStyle::drawTextWithShadow(window, rotationBlockedText);
         }
     }

@@ -26,6 +26,9 @@ private:
     std::vector<sf::Text> stageTags;
     std::vector<sf::Text> stageNumbers;
     std::vector<sf::Text> bestTimes;
+    std::vector<sf::Text> deathCounts;
+    std::vector<sf::Vector2f> skullCenters;
+    std::vector<int> levelDeathValues;
     std::vector<sf::Text> lockedLabels;
     std::vector<bool> unlockedLevels;
     std::vector<LevelType> levelTypes;

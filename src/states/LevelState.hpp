@@ -30,19 +30,29 @@ private:
     bool shakeOnDeath;
     float deathElapsed;
     float fadeInElapsed;
-    bool cameraFollowPending;
-    bool cameraPanned;
+    bool freeCameraMode;
+    bool draggingFreeCamera;
+    sf::Vector2f freeCameraLastMouse;
+    bool ignoreHeldLeftMouse;
+    bool ignoreHeldRightMouse;
+    float cameraFacingSign;
+    float oppositeHoldTime;
+    float lookAheadOffset;
+    float verticalAnchorZ;
     float levelTime;
     int earnedStars;
     sf::RectangleShape timerPanel;
     sf::Text timerCaption;
     sf::Text timerText;
+    sf::Text deathCaption;
+    sf::Text deathText;
     sf::RectangleShape anglePanel;
     sf::Text angleText;
     sf::ConvexShape angleIndicator;
     sf::Text radarCaption;
     sf::Text radarModeText;
     sf::Text rotationBlockedText;
+    sf::Text freeCameraText;
 
 public:
     static void clearInstructionHistory();
@@ -52,4 +62,5 @@ public:
     void processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window) override;
     void update(float dt,sf::RenderWindow& window) override;
     void render(sf::RenderWindow& window) override;
+    void onResume() override;
 };

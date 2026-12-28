@@ -20,6 +20,7 @@ public:
     static constexpr float maxFrameTime = 0.05f;       // longest dt we accept in one frame
     static constexpr float maxSubStepTime = 1.f / 240.f; // collision is tested at least this often
     static constexpr float hurtboxInsetRatio = 0.1f;   // inset per side for hazard checks
+    static constexpr float coyoteDuration = 0.085f;    // ~5 coyote frames at 60 FPS
 
     virtual ~Player() = default;
     
@@ -32,7 +33,10 @@ public:
         float dt,
         const std::vector<std::unique_ptr<Cube>>& cubes,
         bool allowJump = true,
-        bool allowRotate = true
+        bool allowRotate = true,
+        bool ignoreLeftMouse = false,
+        bool ignoreRightMouse = false,
+        bool allowMove = true
     );
     MovingCubeStep captureMovingCubeStep(const Cube& cube) const;
     void resolveMovingCubes(const std::vector<MovingCubeStep>& movingCubes,
@@ -68,4 +72,5 @@ protected:
     float rotationBlockedTimer = 0.f;
     float turnHoldTime = 0.f;
     float lastTurnDirection = 0.f;
+    float coyoteTimer = 0.f;
 };

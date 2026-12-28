@@ -59,6 +59,7 @@ public:
     virtual void processEvent(const std::optional<sf::Event>& event, sf::RenderWindow& window) = 0;
     virtual void update(float dt,sf::RenderWindow& window) = 0;
     virtual void render(sf::RenderWindow& window) = 0;
+    virtual void onResume() {}
 };
 
 class StateStack

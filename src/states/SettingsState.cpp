@@ -12,9 +12,9 @@
 
 namespace
 {
-    constexpr float gameplayRowYs[4] = {298.f, 372.f, 446.f, 520.f};
-    constexpr sf::FloatRect volumeTrackBounds{{844.f, 516.f}, {124.f, 8.f}};
-    constexpr sf::FloatRect volumeHitBounds{{838.f, 500.f}, {136.f, 40.f}};
+    constexpr float gameplayRowYs[4] = {447.f, 558.f, 669.f, 780.f};
+    constexpr sf::FloatRect volumeTrackBounds{{1266.f, 774.f}, {186.f, 12.f}};
+    constexpr sf::FloatRect volumeHitBounds{{1257.f, 750.f}, {204.f, 60.f}};
     Button makeTabButton(
         AssetManager& assets,
         const std::string& label,
@@ -26,11 +26,11 @@ namespace
             sf::RectangleShape(),
             active ? UITheme::accentHover : UITheme::secondaryButtonHover,
             active ? UITheme::accent : UITheme::secondaryButton,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 16),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 24),
             assets
         );
         button.setPosition(center);
-        button.setSize({216.f, 38.f});
+        button.setSize({324.f, 57.f});
         if (active)
         {
             button.setTextColor(UITheme::buttonText);
@@ -55,11 +55,11 @@ namespace
             sf::RectangleShape(),
             active ? UITheme::accentHover : UITheme::secondaryButtonHover,
             active ? activeColor : UITheme::secondaryButton,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 17),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 26),
             assets
         );
         button.setPosition(center);
-        button.setSize({170.f, 44.f});
+        button.setSize({255.f, 66.f});
         if (active)
         {
             button.setTextColor(UITheme::buttonText);
@@ -84,11 +84,11 @@ namespace
             sf::RectangleShape(),
             highlighted ? UITheme::accentHover : UITheme::secondaryButtonHover,
             highlighted ? UITheme::accent : UITheme::secondaryButton,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 17),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 26),
             assets
         );
         button.setPosition(center);
-        button.setSize({210.f, 40.f});
+        button.setSize({315.f, 60.f});
         if (highlighted)
         {
             button.setTextColor(UITheme::buttonText);
@@ -120,11 +120,11 @@ namespace
             sf::RectangleShape(),
             hoverFill,
             normalFill,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 13),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), label, 20),
             assets
         );
         button.setPosition(center);
-        button.setSize({102.f, 36.f});
+        button.setSize({153.f, 54.f});
         if (listening)
         {
             button.setTextColor(UITheme::buttonText);
@@ -170,105 +170,106 @@ namespace
 
 SettingsState::SettingsState(AssetManager& assets, std::queue<StateRequest>& stateRequests)
     : State(assets, stateRequests),
-      titleText(UITheme::makeText(assets, "SETTINGS", 34, UITheme::text)),
-      presetSectionText(UITheme::makeText(assets, "DIFFICULTY PRESET", 14, UITheme::accent)),
-      presetStatusText(UITheme::makeText(assets, "", 13, UITheme::gold)),
-      keySectionText(UITheme::makeText(assets, "KEY BINDINGS", 14, UITheme::accent)),
-      keyStatusText(UITheme::makeText(assets, "", 13, UITheme::mutedText)),
-      keyReservedHintText(UITheme::makeText(assets, "ESC: Cancel  |  Right-click ALT to clear", 12, UITheme::mutedText)),
-      hintText(UITheme::makeText(assets, "ESC  BACK", 14, UITheme::mutedText)),
-      volumeValueText(UITheme::makeText(assets, "100%", 17, UITheme::accent)),
+      titleText(UITheme::makeText(assets, "SETTINGS", 51, UITheme::text)),
+      presetSectionText(UITheme::makeText(assets, "DIFFICULTY PRESET", 21, UITheme::accent)),
+      presetStatusText(UITheme::makeText(assets, "", 20, UITheme::gold)),
+      keySectionText(UITheme::makeText(assets, "KEY BINDINGS", 21, UITheme::accent)),
+      keyStatusText(UITheme::makeText(assets, "", 20, UITheme::mutedText)),
+      keyReservedHintText(UITheme::makeText(assets, "ESC: Cancel  |  Supports L/R Mouse  |  Right-click ALT to clear", 18, UITheme::mutedText)),
+      hintText(UITheme::makeText(assets, "ESC  BACK", 21, UITheme::mutedText)),
+      volumeValueText(UITheme::makeText(assets, "100%", 26, UITheme::accent)),
       optionLabels{
-          UITheme::makeText(assets, "TOP-DOWN RADAR", 19, UITheme::text),
-          UITheme::makeText(assets, "ANGLE INDICATOR", 19, UITheme::text),
-          UITheme::makeText(assets, "ROTATION FEEDBACK", 19, UITheme::text),
-          UITheme::makeText(assets, "SOUND VOLUME", 19, UITheme::text)
+          UITheme::makeText(assets, "TOP-DOWN RADAR", 28, UITheme::text),
+          UITheme::makeText(assets, "ANGLE INDICATOR", 28, UITheme::text),
+          UITheme::makeText(assets, "ROTATION FEEDBACK", 28, UITheme::text),
+          UITheme::makeText(assets, "SOUND VOLUME", 28, UITheme::text)
       },
       optionDescriptions{
-          UITheme::makeText(assets, "", 13, UITheme::mutedText),
-          UITheme::makeText(assets, "Shows the compass dial and current facing angle", 13, UITheme::mutedText),
-          UITheme::makeText(assets, "Shows pivot sweep indicator and blocked-wall flash", 13, UITheme::mutedText),
-          UITheme::makeText(assets, "Adjusts music and sound effects volume", 13, UITheme::mutedText)
+          UITheme::makeText(assets, "", 20, UITheme::mutedText),
+          UITheme::makeText(assets, "Shows the compass dial and current facing angle", 20, UITheme::mutedText),
+          UITheme::makeText(assets, "Shows pivot sweep indicator and blocked-wall flash", 20, UITheme::mutedText),
+          UITheme::makeText(assets, "Adjusts music and sound effects volume", 20, UITheme::mutedText)
       },
       volumeDownButton(
           sf::RectangleShape(),
           UITheme::secondaryButtonHover,
           UITheme::secondaryButton,
-          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "-", 20),
+          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "-", 30),
           assets
       ),
       volumeUpButton(
           sf::RectangleShape(),
           UITheme::secondaryButtonHover,
           UITheme::secondaryButton,
-          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "+", 20),
+          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "+", 30),
           assets
       ),
       resetKeysButton(
           sf::RectangleShape(),
           UITheme::secondaryButtonHover,
           UITheme::secondaryButton,
-          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESET DEFAULTS", 18),
+          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "RESET DEFAULTS", 27),
           assets
       ),
       backButton(
           sf::RectangleShape(),
           UITheme::secondaryButtonHover,
           UITheme::secondaryButton,
-          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "BACK", 19),
+          sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "BACK", 28),
           assets
       )
 {
     backdropDim = sf::RectangleShape(Display::virtualResolution);
     backdropDim.setFillColor(sf::Color(4, 8, 18, 210));
 
-    UITheme::centerText(titleText, {640.f, 84.f});
-    presetSectionText.setPosition({268.f, 166.f});
-    keySectionText.setPosition({250.f, 170.f});
-    keyReservedHintText.setPosition({650.f, 478.f});
-    UITheme::centerText(hintText, {984.f, 84.f});
+    UITheme::centerText(titleText, {960.f, 126.f});
+    presetSectionText.setPosition({402.f, 249.f});
+    keySectionText.setPosition({375.f, 255.f});
+    keyReservedHintText.setPosition({960.f, 774.f});
+    UITheme::centerText(keyReservedHintText, {960.f, 777.f});
+    UITheme::centerText(hintText, {1476.f, 126.f});
 
     keyColumnHeaders.clear();
-    const float headerXs[4] = {456.f, 568.f, 856.f, 968.f};
+    const float headerXs[4] = {684.f, 852.f, 1284.f, 1452.f};
     const char* headerLabels[4] = {"PRIMARY", "ALT", "PRIMARY", "ALT"};
     for (int i = 0; i < 4; ++i)
     {
-        sf::Text header = UITheme::makeText(assets, headerLabels[i], 11, UITheme::mutedText);
-        UITheme::centerText(header, {headerXs[i], 204.f});
+        sf::Text header = UITheme::makeText(assets, headerLabels[i], 16, UITheme::mutedText);
+        UITheme::centerText(header, {headerXs[i], 306.f});
         keyColumnHeaders.push_back(std::move(header));
     }
 
     for (std::size_t i = 0; i < optionLabels.size(); ++i)
     {
-        optionLabels[i].setPosition({268.f, gameplayRowYs[i] - 20.f});
-        optionDescriptions[i].setPosition({268.f, gameplayRowYs[i] + 9.f});
+        optionLabels[i].setPosition({402.f, gameplayRowYs[i] - 30.f});
+        optionDescriptions[i].setPosition({402.f, gameplayRowYs[i] + 13.5f});
     }
 
-    volumeDownButton.setPosition({816.f, gameplayRowYs[3]});
-    volumeDownButton.setSize({36.f, 36.f});
+    volumeDownButton.setPosition({1224.f, gameplayRowYs[3]});
+    volumeDownButton.setSize({54.f, 54.f});
     volumeDownButton.setSecondaryStyle();
 
-    volumeUpButton.setPosition({994.f, gameplayRowYs[3]});
-    volumeUpButton.setSize({36.f, 36.f});
+    volumeUpButton.setPosition({1491.f, gameplayRowYs[3]});
+    volumeUpButton.setSize({54.f, 54.f});
     volumeUpButton.setSecondaryStyle();
 
     keyLabels.reserve(GameSettings::keyActionCount);
     for (std::size_t i = 0; i < GameSettings::keyActionCount; ++i)
     {
         const auto action = static_cast<GameSettings::KeyAction>(i);
-        sf::Text label = UITheme::makeText(assets, GameSettings::actionLabel(action), 14, UITheme::text);
-        const bool rightColumn = (i >= 6);
-        const std::size_t row = rightColumn ? (i - 6) : i;
-        const float y = 236.f + static_cast<float>(row) * 50.f - 9.f;
-        label.setPosition({rightColumn ? 650.f : 250.f, y});
+        sf::Text label = UITheme::makeText(assets, GameSettings::actionLabel(action), 21, UITheme::text);
+        const bool rightColumn = (i >= 4);
+        const std::size_t row = rightColumn ? (i - 4) : i;
+        const float y = 375.f + static_cast<float>(row) * 93.f - 13.5f;
+        label.setPosition({rightColumn ? 975.f : 375.f, y});
         keyLabels.push_back(std::move(label));
     }
 
-    resetKeysButton.setPosition({500.f, 616.f});
-    resetKeysButton.setSize({230.f, 48.f});
+    resetKeysButton.setPosition({750.f, 924.f});
+    resetKeysButton.setSize({345.f, 72.f});
     resetKeysButton.setSecondaryStyle();
 
-    backButton.setSize({220.f, 48.f});
+    backButton.setSize({330.f, 72.f});
     backButton.setSecondaryStyle();
 
     rebuildControls();
@@ -281,10 +282,10 @@ void SettingsState::rebuildControls()
     optionButtons.clear();
     keyButtons.clear();
 
-    tabButtons.push_back(makeTabButton(assets, "GAMEPLAY", {522.f, 126.f}, activeTab == Tab::Gameplay));
-    tabButtons.push_back(makeTabButton(assets, "KEY CONFIG", {758.f, 126.f}, activeTab == Tab::KeyConfig));
+    tabButtons.push_back(makeTabButton(assets, "GAMEPLAY", {783.f, 189.f}, activeTab == Tab::Gameplay));
+    tabButtons.push_back(makeTabButton(assets, "KEY CONFIG", {1137.f, 189.f}, activeTab == Tab::KeyConfig));
 
-    backButton.setPosition({activeTab == Tab::KeyConfig ? 780.f : 640.f, 616.f});
+    backButton.setPosition({activeTab == Tab::KeyConfig ? 1170.f : 960.f, 924.f});
 
     const bool custom = GameSettings::isCustomPreset();
     const bool easyActive = !custom && GameSettings::difficulty == GameSettings::Difficulty::Easy;
@@ -292,10 +293,10 @@ void SettingsState::rebuildControls()
     const bool hardActive = !custom && GameSettings::difficulty == GameSettings::Difficulty::Hard;
     const bool extremeActive = !custom && GameSettings::difficulty == GameSettings::Difficulty::Extreme;
 
-    presetButtons.push_back(makePresetButton(assets, "EASY", {355.f, 216.f}, easyActive, sf::Color(88, 218, 180)));
-    presetButtons.push_back(makePresetButton(assets, "NORMAL", {545.f, 216.f}, normalActive, UITheme::accent));
-    presetButtons.push_back(makePresetButton(assets, "HARD", {735.f, 216.f}, hardActive, UITheme::gold));
-    presetButtons.push_back(makePresetButton(assets, "EXTREME", {925.f, 216.f}, extremeActive, UITheme::coral));
+    presetButtons.push_back(makePresetButton(assets, "EASY", {532.5f, 324.f}, easyActive, sf::Color(88, 218, 180)));
+    presetButtons.push_back(makePresetButton(assets, "NORMAL", {817.5f, 324.f}, normalActive, UITheme::accent));
+    presetButtons.push_back(makePresetButton(assets, "HARD", {1102.5f, 324.f}, hardActive, UITheme::gold));
+    presetButtons.push_back(makePresetButton(assets, "EXTREME", {1387.5f, 324.f}, extremeActive, UITheme::coral));
 
     if (custom)
     {
@@ -324,26 +325,26 @@ void SettingsState::rebuildControls()
     }
     const sf::FloatRect statusBounds = presetStatusText.getLocalBounds();
     presetStatusText.setOrigin({statusBounds.position.x + statusBounds.size.x, statusBounds.position.y});
-    presetStatusText.setPosition({1012.f, 166.f});
+    presetStatusText.setPosition({1518.f, 249.f});
 
     optionDescriptions[0].setString(minimapModeDescription(GameSettings::minimapMode));
 
     optionButtons.push_back(makeToggleButton(
         assets,
         minimapModeLabel(GameSettings::minimapMode),
-        {907.f, gameplayRowYs[0]},
+        {1360.5f, gameplayRowYs[0]},
         GameSettings::minimapMode != GameSettings::MinimapMode::Off
     ));
     optionButtons.push_back(makeToggleButton(
         assets,
         GameSettings::showAngleIndicator ? "ON" : "OFF",
-        {907.f, gameplayRowYs[1]},
+        {1360.5f, gameplayRowYs[1]},
         GameSettings::showAngleIndicator
     ));
     optionButtons.push_back(makeToggleButton(
         assets,
         GameSettings::showRotationFeedback ? "ON" : "OFF",
-        {907.f, gameplayRowYs[2]},
+        {1360.5f, gameplayRowYs[2]},
         GameSettings::showRotationFeedback
     ));
 
@@ -353,12 +354,12 @@ void SettingsState::rebuildControls()
     for (std::size_t i = 0; i < GameSettings::keyActionCount; ++i)
     {
         const auto action = static_cast<GameSettings::KeyAction>(i);
-        const bool rightColumn = (i >= 6);
-        const std::size_t row = rightColumn ? (i - 6) : i;
-        const float y = 236.f + static_cast<float>(row) * 50.f;
+        const bool rightColumn = (i >= 4);
+        const std::size_t row = rightColumn ? (i - 4) : i;
+        const float y = 375.f + static_cast<float>(row) * 93.f;
         const float slotXs[GameSettings::keySlotsPerAction] = {
-            rightColumn ? 856.f : 456.f,
-            rightColumn ? 968.f : 568.f
+            rightColumn ? 1284.f : 684.f,
+            rightColumn ? 1452.f : 852.f
         };
 
         for (std::size_t slot = 0; slot < GameSettings::keySlotsPerAction; ++slot)
@@ -366,11 +367,11 @@ void SettingsState::rebuildControls()
             const bool isListening = listeningBinding.has_value()
                 && listeningBinding->action == action
                 && listeningBinding->slot == slot;
-            const sf::Keyboard::Key currentKey = GameSettings::getKey(action, slot);
-            const bool isCustomized = currentKey != defaults[i][slot];
+            const GameSettings::InputBinding currentBinding = GameSettings::getBinding(action, slot);
+            const bool isCustomized = currentBinding != defaults[i][slot];
             const std::string buttonText = isListening
-                ? "PRESS KEY..."
-                : (currentKey == sf::Keyboard::Key::Unknown ? "---" : GameSettings::keyLabel(currentKey));
+                ? "PRESS / CLICK"
+                : GameSettings::bindingLabel(currentBinding);
 
             keyButtons.push_back(makeKeyBindButton(
                 assets,
@@ -384,7 +385,7 @@ void SettingsState::rebuildControls()
 
     if (listeningBinding.has_value())
     {
-        keyStatusText.setString("PRESS ANY KEY  |  ESC CANCEL");
+        keyStatusText.setString("PRESS KEY OR L/R MOUSE  |  ESC CANCEL");
         keyStatusText.setFillColor(UITheme::gold);
     }
     else if (GameSettings::hasCustomKeyBindings())
@@ -399,7 +400,7 @@ void SettingsState::rebuildControls()
     }
     const sf::FloatRect keyStatusBounds = keyStatusText.getLocalBounds();
     keyStatusText.setOrigin({keyStatusBounds.position.x + keyStatusBounds.size.x, keyStatusBounds.position.y});
-    keyStatusText.setPosition({1018.f, 170.f});
+    keyStatusText.setPosition({1527.f, 255.f});
 
     if (GameSettings::hasCustomKeyBindings())
     {
@@ -423,7 +424,7 @@ void SettingsState::updateVolumeDisplay()
         bounds.position.x + bounds.size.x,
         bounds.position.y + bounds.size.y * 0.5f
     });
-    volumeValueText.setPosition({786.f, gameplayRowYs[3]});
+    volumeValueText.setPosition({1179.f, gameplayRowYs[3]});
 }
 
 void SettingsState::applyVolumeFromMouse(float mouseX)
@@ -467,6 +468,25 @@ void SettingsState::processEvent(const std::optional<sf::Event>& event, sf::Rend
 
     if (const auto* mousePressed = event->getIf<sf::Event::MouseButtonPressed>())
     {
+        if (activeTab == Tab::KeyConfig && listeningBinding.has_value())
+        {
+            if (mousePressed->button == sf::Mouse::Button::Left
+                || mousePressed->button == sf::Mouse::Button::Right)
+            {
+                assets.playSound("assets/sounds/ui_click.wav", 85.f);
+                GameSettings::setBinding(
+                    listeningBinding->action,
+                    GameSettings::InputBinding::fromMouse(mousePressed->button),
+                    listeningBinding->slot
+                );
+                GameSettings::saveKeyConfig();
+                listeningBinding.reset();
+                rebuildControls();
+                syncRebuiltHover(Display::mousePosition(window));
+                return;
+            }
+        }
+
         if (mousePressed->button == sf::Mouse::Button::Right)
         {
             if (activeTab == Tab::KeyConfig)
@@ -478,10 +498,10 @@ void SettingsState::processEvent(const std::optional<sf::Event>& event, sf::Rend
                     if (slot > 0 && keyButtons[i].isHovered(mousePosition))
                     {
                         const auto action = static_cast<GameSettings::KeyAction>(i / GameSettings::keySlotsPerAction);
-                        if (GameSettings::getKey(action, slot) != sf::Keyboard::Key::Unknown)
+                        if (!GameSettings::getBinding(action, slot).isNone())
                         {
                             assets.playSound("assets/sounds/ui_back.wav", 80.f);
-                            GameSettings::setKey(action, sf::Keyboard::Key::Unknown, slot);
+                            GameSettings::setBinding(action, GameSettings::InputBinding::none(), slot);
                             GameSettings::saveKeyConfig();
                             listeningBinding.reset();
                             rebuildControls();
@@ -711,7 +731,11 @@ void SettingsState::processEvent(const std::optional<sf::Event>& event, sf::Rend
                 && boundKey != sf::Keyboard::Key::Escape)
             {
                 assets.playSound("assets/sounds/ui_click.wav", 85.f);
-                GameSettings::setKey(listeningBinding->action, boundKey, listeningBinding->slot);
+                GameSettings::setBinding(
+                    listeningBinding->action,
+                    GameSettings::InputBinding::fromKey(boundKey),
+                    listeningBinding->slot
+                );
                 GameSettings::saveKeyConfig();
                 listeningBinding.reset();
                 rebuildControls();
@@ -773,7 +797,7 @@ void SettingsState::render(sf::RenderWindow& window)
     Display::setView(window, Display::virtualCenter);
 
     window.draw(backdropDim);
-    UIStyle::drawPanel(window, {{216.f, 52.f}, {848.f, 616.f}});
+    UIStyle::drawPanel(window, {{324.f, 78.f}, {1272.f, 924.f}});
 
     UIStyle::drawTextWithShadow(window, titleText);
     UIStyle::drawTextWithShadow(window, hintText);
@@ -781,7 +805,7 @@ void SettingsState::render(sf::RenderWindow& window)
     for (auto& button : tabButtons)
         button.render(window);
 
-    UIStyle::drawDivider(window, 640.f, 158.f, 744.f);
+    UIStyle::drawDivider(window, 960.f, 237.f, 1116.f);
 
     if (activeTab == Tab::Gameplay)
     {
@@ -791,7 +815,7 @@ void SettingsState::render(sf::RenderWindow& window)
         for (auto& button : presetButtons)
             button.render(window);
 
-        UIStyle::drawDivider(window, 640.f, 258.f, 744.f);
+        UIStyle::drawDivider(window, 960.f, 387.f, 1116.f);
 
         for (std::size_t i = 0; i < optionLabels.size(); ++i)
         {
@@ -823,7 +847,7 @@ void SettingsState::render(sf::RenderWindow& window)
             window.draw(trackFill);
         }
 
-        const float thumbRadius = (draggingVolumeSlider || volumeSliderHovered) ? 9.f : 7.5f;
+        const float thumbRadius = (draggingVolumeSlider || volumeSliderHovered) ? 13.5f : 11.25f;
         sf::CircleShape thumb(thumbRadius);
         thumb.setOrigin({thumbRadius, thumbRadius});
         thumb.setPosition({
@@ -831,7 +855,7 @@ void SettingsState::render(sf::RenderWindow& window)
             volumeTrackBounds.position.y + volumeTrackBounds.size.y * 0.5f
         });
         thumb.setFillColor(UITheme::text);
-        thumb.setOutlineThickness(2.f);
+        thumb.setOutlineThickness(3.f);
         thumb.setOutlineColor((draggingVolumeSlider || volumeSliderHovered) ? UITheme::accentHover : UITheme::accent);
         window.draw(thumb);
     }
@@ -852,7 +876,7 @@ void SettingsState::render(sf::RenderWindow& window)
         UIStyle::drawTextWithShadow(window, keyReservedHintText);
     }
 
-    UIStyle::drawDivider(window, 640.f, 564.f, 744.f);
+    UIStyle::drawDivider(window, 960.f, 846.f, 1116.f);
 
     if (activeTab == Tab::KeyConfig)
         resetKeysButton.render(window);

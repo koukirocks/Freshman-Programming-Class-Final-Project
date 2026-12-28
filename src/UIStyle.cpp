@@ -247,8 +247,8 @@ namespace UIStyle
         std::uniform_real_distribution<float> distSpeed(1.2f, 3.2f);
         std::uniform_int_distribution<int> distAlpha(85, 220);
 
-        stars.reserve(56);
-        for (int i = 0; i < 56; ++i)
+        stars.reserve(84);
+        for (int i = 0; i < 84; ++i)
         {
             stars.push_back(Star{
                 distX(rng),
@@ -265,8 +265,8 @@ namespace UIStyle
         std::uniform_real_distribution<float> moteVY(goldenSparkles ? -34.f : 12.f, goldenSparkles ? -14.f : 28.f);
         std::uniform_real_distribution<float> moteSize(2.f, 4.f);
 
-        motes.reserve(38);
-        for (int i = 0; i < 38; ++i)
+        motes.reserve(56);
+        for (int i = 0; i < 56; ++i)
         {
             sf::Color c = goldenSparkles
                 ? ((i % 3 == 0) ? sf::Color(255, 232, 130, 185) : sf::Color(255, 198, 76, 155))

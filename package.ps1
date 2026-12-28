@@ -168,13 +168,13 @@ Default Controls
 ----------------
 - Move Left / Right : A / D
 - Jump              : Space or W
-- Rotate Left/Right : Q / E
+- Rotate Left/Right : Left / Right Arrows
 - Fast Platforms    : Left Shift
 - Restart Level     : R
-- Camera Pan        : Arrow Keys
+- Free Camera       : C (WASD / Arrows / Drag to pan; C or Esc to exit)
 - Pause / Back      : Esc
 
-All controls can be rebound in Settings inside the game.
+All gameplay controls (including Left/Right Mouse buttons) can be rebound in Settings.
 "@
     Set-Content -Path (Join-Path $stageDir "README.txt") -Value $readme -Encoding UTF8
 

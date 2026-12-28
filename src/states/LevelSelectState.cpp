@@ -18,8 +18,8 @@
 
 namespace
 {
-    constexpr float scrollViewportTop = 128.f;
-    constexpr float scrollViewportBottom = 696.f;
+    constexpr float scrollViewportTop = 192.f;
+    constexpr float scrollViewportBottom = 1044.f;
     constexpr float scrollViewportHeight = scrollViewportBottom - scrollViewportTop;
     std::string formatBestTime(float seconds)
     {
@@ -88,16 +88,59 @@ namespace
         };
 
         // Shackle
-        addRect(center.x - 4.f, center.y - 8.f, 8.f, 2.f, color);
-        addRect(center.x - 4.f, center.y - 6.f, 2.f, 4.f, color);
-        addRect(center.x + 2.f, center.y - 6.f, 2.f, 4.f, color);
+        addRect(center.x - 6.f, center.y - 12.f, 12.f, 3.f, color);
+        addRect(center.x - 6.f, center.y - 9.f, 3.f, 6.f, color);
+        addRect(center.x + 3.f, center.y - 9.f, 3.f, 6.f, color);
 
         // Lock body
-        addRect(center.x - 6.f, center.y - 2.f, 12.f, 9.f, color);
+        addRect(center.x - 9.f, center.y - 3.f, 18.f, 13.5f, color);
 
         // Keyhole cutout
         const sf::Color cutout(13, 24, 42);
-        addRect(center.x - 1.f, center.y + 1.f, 2.f, 3.5f, cutout);
+        addRect(center.x - 1.5f, center.y + 1.5f, 3.f, 5.25f, cutout);
+
+        target.draw(verts);
+    }
+
+    void drawSkullIcon(sf::RenderTarget& target, sf::Vector2f center, sf::Color color)
+    {
+        sf::VertexArray verts(sf::PrimitiveType::Triangles);
+        const float u = 2.f;
+        const float x0 = center.x - 4.5f * u;
+        const float y0 = center.y - 4.f * u;
+        const auto addBlock = [&](float gx, float gy, float gw, float gh)
+        {
+            const float x = x0 + gx * u;
+            const float y = y0 + gy * u;
+            const float w = gw * u;
+            const float h = gh * u;
+            verts.append(sf::Vertex{{x, y}, color, {}});
+            verts.append(sf::Vertex{{x + w, y}, color, {}});
+            verts.append(sf::Vertex{{x + w, y + h}, color, {}});
+            verts.append(sf::Vertex{{x, y}, color, {}});
+            verts.append(sf::Vertex{{x + w, y + h}, color, {}});
+            verts.append(sf::Vertex{{x, y + h}, color, {}});
+        };
+
+        // Cranium
+        addBlock(2.f, 0.f, 5.f, 1.f);
+        addBlock(1.f, 1.f, 7.f, 1.f);
+        addBlock(0.f, 2.f, 9.f, 1.f);
+
+        // Eye level (leaving 2x2 eye sockets open)
+        addBlock(0.f, 3.f, 1.f, 2.f);
+        addBlock(3.f, 3.f, 3.f, 2.f);
+        addBlock(8.f, 3.f, 1.f, 2.f);
+
+        // Cheekbones (leaving nose notch open)
+        addBlock(0.f, 5.f, 4.f, 1.f);
+        addBlock(5.f, 5.f, 4.f, 1.f);
+
+        // Jaw & teeth
+        addBlock(1.f, 6.f, 7.f, 1.f);
+        addBlock(2.f, 7.f, 1.f, 1.f);
+        addBlock(4.f, 7.f, 1.f, 1.f);
+        addBlock(6.f, 7.f, 1.f, 1.f);
 
         target.draw(verts);
     }
@@ -106,30 +149,30 @@ namespace
 LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest>& stateRequests)
     : State(assets, stateRequests),
       backdrop(true, false),
-      totalStarsText(UITheme::makeText(assets, "0 / 0", 20, UITheme::gold)),
+      totalStarsText(UITheme::makeText(assets, "0 / 0", 30, UITheme::gold)),
       totalStarIcon(assets.getTexture("assets/images/star_filled.png"))
 {
-    panel = UITheme::makePanel({24.f, 20.f}, {1232.f, 680.f});
+    panel = UITheme::makePanel({36.f, 30.f}, {1848.f, 1020.f});
 
-    sf::Text headerTitle = UITheme::makeText(assets, "SELECT LEVEL", 34, UITheme::text);
-    UITheme::centerText(headerTitle, {640.f, 67.f});
+    sf::Text headerTitle = UITheme::makeText(assets, "SELECT LEVEL", 51, UITheme::text);
+    UITheme::centerText(headerTitle, {960.f, 100.5f});
     texts.push_back(std::move(headerTitle));
 
     Button backButton(
         sf::RectangleShape(),
         UITheme::secondaryButtonHover,
         UITheme::secondaryButton,
-        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 18),
+        sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "MAIN MENU", 27),
         assets
     );
-    backButton.setPosition({166.f, 67.f});
-    backButton.setSize({168.f, 44.f});
+    backButton.setPosition({249.f, 100.5f});
+    backButton.setSize({252.f, 66.f});
     backButton.setSecondaryStyle();
     navigationButtons.push_back(backButton);
 
     totalStarIcon.setOrigin({32.f, 32.f});
-    totalStarIcon.setPosition({1056.f, 67.f});
-    totalStarIcon.setScale({0.42f, 0.42f});
+    totalStarIcon.setPosition({1584.f, 100.5f});
+    totalStarIcon.setScale({0.63f, 0.63f});
 
     const auto levelFiles = getLevelFiles();
     levelTypes = getLevelTypes(levelFiles);
@@ -137,12 +180,12 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
     maxTotalStars = static_cast<int>(levelFiles.size()) * 3;
 
     constexpr std::size_t cols = 3;
-    constexpr float cardW = 272.f;
-    constexpr float cardH = 138.f;
-    constexpr float gapX = 36.f;
-    constexpr float gapY = 24.f;
-    constexpr float topPadding = 22.f;
-    constexpr float bottomPadding = 28.f;
+    constexpr float cardW = 408.f;
+    constexpr float cardH = 207.f;
+    constexpr float gapX = 54.f;
+    constexpr float gapY = 36.f;
+    constexpr float topPadding = 33.f;
+    constexpr float bottomPadding = 42.f;
 
     const float totalGridW = static_cast<float>(cols) * cardW + static_cast<float>(cols - 1) * gapX;
     const float startX = (Display::virtualResolution.x - totalGridW) * 0.5f;
@@ -177,7 +220,7 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
             sf::RectangleShape(),
             UITheme::secondaryButtonHover,
             UITheme::secondaryButton,
-            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "", 16),
+            sf::Text(assets.getFont("assets/fonts/NotoSansSC.ttf"), "", 24),
             assets
         );
         levelButton.setPosition(center);
@@ -197,27 +240,27 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
         sf::Text tag = UITheme::makeText(
             assets,
             levelTypeLabel(levelType),
-            13,
+            20,
             levelTypeColor(levelType, unlocked)
         );
-        tag.setPosition({left + 16.f, top + 12.f});
+        tag.setPosition({left + 24.f, top + 18.f});
         stageTags.push_back(std::move(tag));
 
         sf::Text best = UITheme::makeText(
             assets,
             formatBestTime(LevelProgress::getBestTime(static_cast<int>(index))),
-            13,
+            20,
             unlocked ? UITheme::mutedText : sf::Color(78, 96, 126)
         );
         const sf::FloatRect bestBounds = best.getLocalBounds();
         best.setOrigin({bestBounds.position.x + bestBounds.size.x, bestBounds.position.y});
-        best.setPosition({left + cardW - 16.f, top + 14.f});
+        best.setPosition({left + cardW - 24.f, top + 21.f});
         bestTimes.push_back(std::move(best));
 
         sf::Text number = UITheme::makeText(
             assets,
             formatStageNumber(index),
-            40u,
+            60u,
             unlocked ? UITheme::text : sf::Color(92, 114, 148)
         );
         UITheme::centerText(number, {center.x, top + cardH * 0.44f});
@@ -226,11 +269,33 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
         sf::Text lockedLabel = UITheme::makeText(
             assets,
             "LOCKED",
-            13,
+            20,
             sf::Color(116, 140, 174)
         );
-        UITheme::centerText(lockedLabel, {center.x + 11.f, top + cardH - 28.f});
+        UITheme::centerText(lockedLabel, {center.x + 16.5f, top + cardH - 42.f});
         lockedLabels.push_back(std::move(lockedLabel));
+
+        const int deaths = LevelProgress::getLevelDeaths(static_cast<int>(index));
+        levelDeathValues.push_back(deaths);
+        const sf::Color deathColor = !unlocked
+            ? sf::Color(78, 96, 126)
+            : (deaths > 0 ? UITheme::coral : UITheme::mutedText);
+        sf::Text deathText = UITheme::makeText(
+            assets,
+            std::to_string(deaths),
+            20,
+            deathColor
+        );
+        const sf::FloatRect deathBounds = deathText.getLocalBounds();
+        deathText.setOrigin({
+            deathBounds.position.x + deathBounds.size.x,
+            deathBounds.position.y + deathBounds.size.y * 0.5f
+        });
+        const float bottomY = top + cardH - 42.f;
+        const float rightEdge = left + cardW - 24.f;
+        deathText.setPosition({rightEdge, bottomY});
+        deathCounts.push_back(std::move(deathText));
+        skullCenters.push_back({rightEdge - deathBounds.size.x - 16.f, bottomY});
 
         std::array<sf::Sprite, 3> filledRow = {
             sf::Sprite(filledTexture),
@@ -245,15 +310,15 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
         for (std::size_t star = 0; star < 3; ++star)
         {
             const sf::Vector2f starPos{
-                center.x + 32.f * (static_cast<float>(star) - 1.f),
-                top + cardH - 28.f
+                center.x + 48.f * (static_cast<float>(star) - 1.f),
+                top + cardH - 42.f
             };
             filledRow[star].setOrigin({32.f, 32.f});
             emptyRow[star].setOrigin({32.f, 32.f});
             filledRow[star].setPosition(starPos);
             emptyRow[star].setPosition(starPos);
-            filledRow[star].setScale({0.42f, 0.42f});
-            emptyRow[star].setScale({0.42f, 0.42f});
+            filledRow[star].setScale({0.63f, 0.63f});
+            emptyRow[star].setScale({0.63f, 0.63f});
         }
         filledStars.push_back(std::move(filledRow));
         emptyStars.push_back(std::move(emptyRow));
@@ -264,7 +329,7 @@ LevelSelectState::LevelSelectState(AssetManager& assets, std::queue<StateRequest
 
 sf::FloatRect LevelSelectState::getScrollbarTrackBounds() const
 {
-    return {{1208.f, scrollViewportTop + 14.f}, {10.f, scrollViewportHeight - 28.f}};
+    return {{1812.f, scrollViewportTop + 21.f}, {15.f, scrollViewportHeight - 42.f}};
 }
 
 sf::FloatRect LevelSelectState::getScrollbarThumbBounds() const
@@ -274,7 +339,7 @@ sf::FloatRect LevelSelectState::getScrollbarThumbBounds() const
         return track;
 
     const float visibleRatio = std::clamp(scrollViewportHeight / totalContentHeight, 0.f, 1.f);
-    const float thumbH = std::max(44.f, track.size.y * visibleRatio);
+    const float thumbH = std::max(66.f, track.size.y * visibleRatio);
     const float travel = std::max(0.f, track.size.y - thumbH);
     const float fraction = std::clamp(scrollOffset / maxScrollOffset, 0.f, 1.f);
     return {{track.position.x, track.position.y + travel * fraction}, {track.size.x, thumbH}};
@@ -303,7 +368,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
         if (wheel->wheel == sf::Mouse::Wheel::Vertical && maxScrollOffset > 0.f)
         {
             targetScrollOffset = std::clamp(
-                targetScrollOffset - wheel->delta * 76.f,
+                targetScrollOffset - wheel->delta * 114.f,
                 0.f,
                 maxScrollOffset
             );
@@ -328,8 +393,8 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
             const sf::FloatRect track = getScrollbarTrackBounds();
             const sf::FloatRect thumb = getScrollbarThumbBounds();
             const sf::FloatRect trackHit{
-                {track.position.x - 6.f, track.position.y},
-                {track.size.x + 12.f, track.size.y}
+                {track.position.x - 9.f, track.position.y},
+                {track.size.x + 18.f, track.size.y}
             };
             if (trackHit.contains(mousePosition))
             {
@@ -367,6 +432,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
                     }
                     else
                     {
+                        LevelProgress::resetCurrentLevelDeaths();
                         stateRequests.push(
                             StateRequest(StateRequest::Type::Push, StateID::Level, static_cast<int>(index))
                         );
@@ -400,7 +466,7 @@ void LevelSelectState::processEvent(const std::optional<sf::Event>& event, sf::R
         }
         else if (maxScrollOffset > 0.f)
         {
-            constexpr float rowStep = 162.f;
+            constexpr float rowStep = 243.f;
             if (keyPressed->scancode == sf::Keyboard::Scan::Down
                 || keyPressed->scancode == sf::Keyboard::Scan::S)
             {
@@ -467,7 +533,7 @@ void LevelSelectState::render(sf::RenderWindow& window)
     backdrop.render(window, Display::virtualResolution);
 
     // Top header panel
-    UIStyle::drawPanel(window, {{60.f, 28.f}, {1160.f, 78.f}});
+    UIStyle::drawPanel(window, {{90.f, 42.f}, {1740.f, 117.f}});
     for (auto& button : navigationButtons)
         button.render(window);
     for (auto& text : texts)
@@ -479,14 +545,14 @@ void LevelSelectState::render(sf::RenderWindow& window)
 
     UIStyle::drawBadge(
         window,
-        {{1022.f, 44.f}, {168.f, 46.f}},
+        {{1533.f, 66.f}, {252.f, 69.f}},
         sf::Color(18, 36, 64, 235),
         sf::Color(11, 22, 42, 240),
         sf::Color(255, 212, 82, 165)
     );
     window.draw(totalStarIcon);
     totalStarsText.setString(std::to_string(totalStars) + " / " + std::to_string(maxTotalStars));
-    UITheme::centerText(totalStarsText, {1126.f, 66.f});
+    UITheme::centerText(totalStarsText, {1689.f, 99.f});
     UIStyle::drawTextWithShadow(window, totalStarsText);
 
     // Clipped scrollable viewport for stage cards
@@ -510,8 +576,8 @@ void LevelSelectState::render(sf::RenderWindow& window)
     {
         const float cardTop = cardBounds[index].position.y;
         const float cardBottom = cardTop + cardBounds[index].size.y;
-        if (cardBottom < scrollViewportTop + scrollOffset - 8.f
-            || cardTop > scrollViewportBottom + scrollOffset + 8.f)
+        if (cardBottom < scrollViewportTop + scrollOffset - 12.f
+            || cardTop > scrollViewportBottom + scrollOffset + 12.f)
         {
             continue;
         }
@@ -519,7 +585,7 @@ void LevelSelectState::render(sf::RenderWindow& window)
         buttons[index].render(window);
 
         const bool unlocked = unlockedLevels[index];
-        const float lift = (unlocked && buttons[index].isHovered()) ? -2.f : 0.f;
+        const float lift = (unlocked && buttons[index].isHovered()) ? -3.f : 0.f;
         const sf::Vector2f offset{0.f, lift};
 
         sf::Text tag = stageTags[index];
@@ -549,10 +615,18 @@ void LevelSelectState::render(sf::RenderWindow& window)
         else
         {
             const float centerX = cardBounds[index].position.x + cardBounds[index].size.x * 0.5f;
-            const float lockY = cardBounds[index].position.y + cardBounds[index].size.y - 28.f;
-            drawPadlockIcon(window, {centerX - 30.f, lockY}, sf::Color(116, 140, 174));
+            const float lockY = cardBounds[index].position.y + cardBounds[index].size.y - 42.f;
+            drawPadlockIcon(window, {centerX - 45.f, lockY}, sf::Color(116, 140, 174));
             UIStyle::drawTextWithShadow(window, lockedLabels[index]);
         }
+
+        const sf::Color skullColor = !unlocked
+            ? sf::Color(78, 96, 126)
+            : (levelDeathValues[index] > 0 ? sf::Color(224, 234, 248) : UITheme::mutedText);
+        drawSkullIcon(window, skullCenters[index] + offset, skullColor);
+        sf::Text deathText = deathCounts[index];
+        deathText.setPosition(deathText.getPosition() + offset);
+        UIStyle::drawTextWithShadow(window, deathText);
     }
 
     // Scrollbar and top/bottom scroll fade hints

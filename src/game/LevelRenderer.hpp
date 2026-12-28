@@ -102,6 +102,7 @@ private:
     float playerTiltDegrees = 0.f;
     bool wasOnGround = true;
     bool wasDead = false;
+    float prevUpSpeed = 0.f;
     float runDustTimer = 0.f;
     float emberTimer = 0.f;
     float sparkleTimer = 0.f;
